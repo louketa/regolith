@@ -26,10 +26,13 @@ themes() { keys t; sleep 1.2; for _ in 1 2 3 4 5; do keys j; sleep .9; done; sle
 systems() { keys s; sleep 1; keys Enter; sleep .8; keys j Enter; sleep .8; keys j Enter; sleep 1.5; keys k; sleep .5; keys k; sleep 1; }
 palette() { keys '/'; sleep .8; for c in s i s t; do keys "$c"; sleep .35; done; sleep 1; keys Escape; sleep .3; keys '/'; sleep .5; for c in t e m a; do keys "$c"; sleep .35; done; sleep 1.2; keys Escape; }
 
-echo "tema: $MAIN_THEME"; use_theme "$MAIN_THEME"
+smith() { keys A; sleep 3; keys Enter; sleep 2.5; keys l; sleep 2.5; keys l; sleep 2.5; keys Escape; sleep 2; }
+
+echo "tema: $MAIN_THEME"; use_theme "$MAIN_THEME"; seed_claude
 start_hub; record inicio 32 idle
 keys q; sleep .5; start_hub; record temas 64 themes
 keys q; sleep .5; start_hub; record sistemas 64 systems
 keys q; sleep .5; start_hub; record paleta 56 palette
+keys q; sleep .5; start_hub; record smith 112 smith
 keys q
 echo "pronto: $GIFS"

@@ -14,7 +14,7 @@ for t in tmux git python3 rsvg-convert; do command -v "$t" >/dev/null || { echo 
 tm() { tmux -L regolith-demo -f /dev/null "$@"; }
 cleanup() { tm kill-server 2>/dev/null || true; rm -rf "$DEMO"; }
 trap cleanup EXIT
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$DEMO/run" "$DEMO/tmux-none"
 if [ -n "${NERD_FONT_DIR:-}" ]; then
   printf '<?xml version="1.0"?><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>%s</dir></fontconfig>' "$NERD_FONT_DIR" >"$DEMO/fonts.conf"
   export FONTCONFIG_FILE="$DEMO/fonts.conf"
@@ -70,6 +70,35 @@ format = "tsv"
 view = "table"
 columns = ["repo", "branch", "alterados"]
 EOF
+
+# sessões do Claude inventadas para o Mr Smith: os arquivos que os hooks gravariam em $XDG_RUNTIME_DIR/claude-sl
+seed_claude() { python3 - "$DEMO/run/claude-sl" "$DEMO" <<'PY'
+import json, os, sys, time
+d, demo = sys.argv[1], sys.argv[2]; os.makedirs(d, exist_ok=True); now = time.time()
+agents = [
+  ("1", "TRABALHO", "working", "Edit", "acme-api", "feature/orders", 3, 41, "Opus",
+   "adiciona paginação no endpoint de pedidos e cobre com teste",
+   [("explore", "Read", "app.py"), ("explore", "Grep", "def orders"), ("implement", "Edit", "app.py"), ("test", "Bash", "pytest -q")]),
+  ("2", "PESSOAL", "attention", "Bash", "acme-web", "main", 1, 18, "Sonnet",
+   "o carrinho quebra quando o cupom expira, investiga",
+   [("explore", "Read", "cart.js"), ("shell", "Bash", "npm test")]),
+  ("3", "PESSOAL", "idle", "", "acme-worker", "fix/retry-backoff", 0, 63, "Opus",
+   "revisa o backoff exponencial do worker",
+   [("explore", "Read", "worker.py"), ("implement", "Edit", "worker.py"), ("commit", "Bash", "git commit")]),
+]
+for i, (pane, prof, state, tool, repo, branch, dirty, ctx, model, req, steps) in enumerate(agents):
+  sid = f"00000000-0000-4000-8000-00000000000{pane}"; cwd = f"/home/ana/repo/{repo}"
+  json.dump({"state": state, "ts": now - 5 - i, "sid": sid, "tool": tool, "cwd": cwd, "subagents": 1 if i == 0 else 0, "profile": prof}, open(f"{d}/pane-{pane}.state", "w"))
+  json.dump({"profile": prof, "ts": now, "cwd": cwd, "repo": repo, "branch": branch, "dirty": dirty, "commits": i, "stack": ["python"] if repo != "acme-web" else ["node"],
+             "added": 0, "modified": dirty, "removed": 0, "ins": 12 * dirty, "del": 3 * dirty, "ctx_pct": ctx, "ctx_used": ctx * 2000, "ctx_size": 200000, "model": model, "version": "2"}, open(f"{d}/pane-{pane}.snap.json", "w"))
+  t = now - 240
+  ev = [{"kind": "request", "text": req, "ts": t}]
+  for j, (ph, tl, tx) in enumerate(steps):
+    ev.append({"kind": "tool", "phase": ph, "tool": tl, "text": tx, "failed": False, "ts": t + 30 * (j + 1)})
+  if state == "attention": ev.append({"kind": "attention", "text": "pode rodar npm install?", "ts": now - 8})
+  open(f"{d}/{sid}.events.jsonl", "w").write("".join(json.dumps(e) + "\n" for e in ev))
+PY
+}
 
 use_theme() { local name="$1" b="$FAKE/.config/theme/build"
   rm -rf "$FAKE/.config"; mkdir -p "$b" "$FAKE/.config/regolith" "$FAKE/win"
@@ -132,7 +161,7 @@ EOF
 }
 start_hub() { tm kill-session -t "$SESSION" 2>/dev/null || true
   tm new-session -d -s "$SESSION" -x $COLS -y $ROWS \
-    "env HOME=$FAKE WINHOME=$FAKE/win THEME_NO_RELOAD=1 THEME_TMUX_SOCKET=$DEMO/no-socket HUB_TUI_PROJECTS=$P $HUB"
+    "env XDG_RUNTIME_DIR=$DEMO/run TMUX_TMPDIR=$DEMO/tmux-none TMUX= HOME=$FAKE WINHOME=$FAKE/win THEME_NO_RELOAD=1 THEME_TMUX_SOCKET=$DEMO/no-socket HUB_TUI_PROJECTS=$P $HUB"
   sleep 1.5; }
 keys() { tm send-keys -t "$SESSION" "$@"; }
 shot() { sleep "${3:-1}"

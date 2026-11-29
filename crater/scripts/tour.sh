@@ -9,13 +9,18 @@ set -euo pipefail
 
 . "$(dirname "$(readlink -f "$0")")/demo-env.sh"
 
-echo "tema: $MAIN_THEME"; use_theme "$MAIN_THEME"; start_hub
+echo "tema: $MAIN_THEME"; use_theme "$MAIN_THEME"; seed_claude; start_hub
 shot inicio "regolith — tela inicial" 2.5
 keys s; sleep .8; keys Enter; sleep .4; keys j Enter; sleep .4; keys j Enter; sleep 2
 keys k k; shot sistemas "regolith — Sistemas" 1.2
-keys H; sleep .5; keys w; shot home "regolith — Home (dashboard)" 7
+keys H; sleep .5; keys w; shot home "regolith — WTF (dashboard)" 7
+keys A; shot smith "regolith — Mr Smith (agentes do Claude Code)" 3
 keys H; sleep .5; keys r; shot ssh "regolith — SSH" 1
-keys H; sleep .5; keys t; sleep 1; keys j j; shot temas "regolith — Temas com prévia ao vivo" 1.5
+keys H; sleep .5; keys K; sleep .6
+for l in '2^10 + sqrt(144)' 'x = 42' 'x * 1.5' '0xff + 0b1010'; do keys -l "$l"; keys Enter; sleep .3; done
+shot calc "regolith — Calc" 1
+keys C-c; sleep 1; start_hub
+keys t; sleep 1; keys j j; shot temas "regolith — Temas com prévia ao vivo" 1.5
 keys Escape; sleep .5; keys t; sleep .6; keys H; sleep .5; keys '/'; sleep .6; keys 's' 'i' 's'; shot paleta "regolith — paleta de comandos (/)" 1
 keys Escape; sleep .3; keys q; sleep 1
 for t in dracula nord gruvbox-dark catppuccin-mocha; do

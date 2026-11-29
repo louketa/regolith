@@ -1,31 +1,45 @@
 # regolith
 
-Meu ambiente de trabalho num repo só: um painel em Rust que roda no terminal (e numa janela, quando bate a vontade),
-as configs do `$HOME` e um motor de temas que troca a cor de tudo de uma vez.
+Um painel pra tocar o dia de dev sem sair do teclado: sobe e derruba os serviços dos projetos, mostra o que os
+agentes do Claude Code estão fazendo, troca o tema de tudo de uma vez e ainda tem calculadora, SSH e daily.
 
-Foi feito pros meus dois PCs (WSL no Windows e Arch com niri), então tem coisa bem específica aqui.
-Se servir pra você também, fica à vontade.
+Roda no terminal (ratatui) e numa janela nativa (wry, sem Electron). As duas usam o mesmo backend em Rust,
+então o que existe numa existe na outra. Junto vêm as configs do `$HOME` que eu uso no WSL e no Arch.
 
-![início](docs/gifs/inicio.gif)
+![a janela](docs/gifs/gui.gif)
 
-## O que tem
+<table>
+<tr>
+<td><img src="docs/gifs/inicio.gif" alt="TUI: tela inicial"></td>
+<td><img src="docs/screenshots/gui-home.png" alt="GUI: início"></td>
+</tr>
+<tr><td align="center">terminal</td><td align="center">janela</td></tr>
+</table>
 
-- `crater/`: o painel (`hub`), em Rust com ratatui. Sobe e derruba os serviços dos meus projetos, mostra log,
-  tem dashboard, SSH, daily, calculadora e paleta de comandos. Também tem uma GUI (wry) que usa o mesmo backend.
-- `orbit/`: zsh, tmux, nvim, WezTerm, niri e tudo que mora no `$HOME`.
-- `scripts/`: instalação, backup e o `hub-sync`, que mantém as duas máquinas iguais.
+## Sistemas
 
-### Sistemas
-
-Cada projeto é uma pasta com um `services.toml`: como subir, qual porta, onde fica o log.
-`s` liga, `x` para, `P`/`X` liga ou para o projeto inteiro.
+Cada projeto é uma pasta com um `services.toml` dizendo como subir, qual porta e onde fica o log.
+No terminal: `s` liga, `x` para, `P`/`X` liga ou para o projeto inteiro, `C` abre um bash na pasta do sistema.
+O que um hub sobe, qualquer outro hub (ou a janela) enxerga e consegue parar.
 
 ![sistemas](docs/gifs/sistemas.gif)
 
-### Temas
+![sistemas na janela](docs/screenshots/gui-systems.png)
 
-São 40 e poucos. A prévia é ao vivo e, quando aplica, o tema vai pro terminal, tmux, nvim, btop, lazygit, Zebar
-e Spotify juntos.
+## Mr Smith
+
+Os agentes do Claude Code que estão rodando, numa sala 3D desenhada no próprio terminal. Cada mesa é uma sessão:
+o que pediram, em que fase está (lendo, editando, testando), quanto de contexto já foi e se está esperando você.
+`Enter` leva a câmera até a mesa e abre o detalhe.
+
+![mr smith](docs/gifs/smith.gif)
+
+![mr smith na janela](docs/screenshots/gui-smith.png)
+
+## Temas
+
+46 paletas com prévia ao vivo. Aplicou, muda junto: terminal, tmux, nvim, btop, lazygit, a janela, a barra do
+Windows (Zebar), o Spotify e, no Arch, o niri e o noctalia.
 
 ![temas](docs/gifs/temas.gif)
 
@@ -34,11 +48,38 @@ e Spotify juntos.
 | ![dracula](docs/screenshots/tema-dracula.png) | ![nord](docs/screenshots/tema-nord.png) |
 | ![gruvbox](docs/screenshots/tema-gruvbox-dark.png) | ![catppuccin](docs/screenshots/tema-catppuccin-mocha.png) |
 
-### Paleta
+## WTF
 
-`/` ou `Ctrl+P` busca qualquer coisa que o hub abre: abas, sistemas, hosts de SSH, painéis.
+Dashboard montado por um `wtf.toml`: calendário, CPU e memória, notas, checagem de URLs, saída de comandos.
+Sem o arquivo vale um layout padrão.
+
+<table>
+<tr>
+<td><img src="docs/screenshots/home.png" alt="WTF no terminal"></td>
+<td><img src="docs/screenshots/gui-wtf.png" alt="WTF na janela"></td>
+</tr>
+</table>
+
+## O resto
+
+`/` (ou `Ctrl+K` na janela) busca qualquer coisa: telas, sistemas, hosts, temas.
 
 ![paleta](docs/gifs/paleta.gif)
+
+<table>
+<tr>
+<td><img src="docs/screenshots/calc.png" alt="calculadora"></td>
+<td><img src="docs/screenshots/gui-calc.png" alt="calculadora na janela"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/ssh.png" alt="ssh"></td>
+<td><img src="docs/screenshots/gui-gpu.png" alt="gpu na janela"></td>
+</tr>
+<tr><td align="center">calculadora e SSH</td><td align="center">calculadora e GPU (só no WSL, fala com um daemon no Windows)</td></tr>
+</table>
+
+Os dados das imagens são inventados (`acme`, `example.com`). Saem de scripts que rodam o hub num `$HOME` falso:
+`crater/scripts/tour.sh` e `gifs.sh` pro terminal, `gui-shots.sh` pra janela (Chromium headless, nenhuma janela abre).
 
 ## Instalar
 
@@ -65,15 +106,15 @@ Tudo em `~/.config/regolith/`:
 | Arquivo | Pra quê |
 |---|---|
 | `projects/<nome>/services.toml` | os sistemas de cada projeto (tem um exemplo em `crater/projects/exemplo`) |
-| `wtf.toml` | layout do dashboard; sem ele vale um padrão embutido |
+| `wtf.toml` | layout do dashboard |
 | `ssh.toml` | hosts da aba SSH |
 | `settings.toml` | tela inicial, animações, sistemas ocultos e recursos extras |
 
-Alguns recursos só aparecem se você ligar, porque fazem sentido só no meu hardware:
+Alguns recursos só aparecem se você ligar, porque só fazem sentido no meu hardware:
 
 ```toml
 # ~/.config/regolith/settings.toml
-nome = "Ana"              # aparece na saudação da GUI
+nome = "Ana"              # aparece na saudação da janela
 recursos = ["pstates"]    # aba P-states da GPU
 ```
 
@@ -117,15 +158,15 @@ A config fica em `orbit/linux/` e só é aplicada fora do WSL. O tema chega no n
 
 ```
 crater/
-├── src/            o hub (TUI)
+├── src/            o hub (terminal)
 ├── crates/
-│   ├── core/       dados e regras, sem desenho (usado pelo TUI e pela GUI)
+│   ├── core/       dados e regras, sem desenho (usado pelo terminal e pela janela)
 │   ├── gui-api/    regolith-api: o core em JSON por linha
 │   ├── services/   subir, parar e checar serviços
 │   ├── mod-gpu/    aba de GPU (WSL + daemon no Windows)
 │   └── theme/      o motor de temas
-├── gui/            a janela (wry + HTML/CSS)
-└── scripts/        build da GUI, gifs e prints do README
+├── gui/            a janela (wry + HTML/CSS, sem build de front)
+└── scripts/        build da janela, gifs e prints do README
 orbit/
 ├── home/           vai pro $HOME
 ├── linux/          só no Arch nativo
@@ -133,8 +174,6 @@ orbit/
 └── themes/         cada tema exportado como plugin do nvim
 scripts/            install, restore, backup, hub-sync
 ```
-
-Os gifs e prints saem de `crater/scripts/gifs.sh` e `crater/scripts/tour.sh`, com dados inventados.
 
 ## Licença
 
