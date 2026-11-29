@@ -1,0 +1,64 @@
+# Rosé Pine Dawn — Tema claro quente: creme de papel com íris, pinho e rosé (inspirado no Rosé Pine Dawn)
+name  = "light-rose-pine-dawn"
+label = "Rosé Pine Dawn"
+kind  = "light"
+
+[colors]
+bg      = "#faf4ed"
+bg_alt  = "#f2e9e1"
+bg_deep = "#efe6dd"
+fg      = "#575279"
+dim     = "#736d83"
+subtle  = "#6b6784"
+delim   = "#66627c"
+line    = "#dfdad9"
+sel     = "#e4dcd8"
+sel_fg  = "#575279"
+accent1 = "#7d649a"
+accent2 = "#286983"
+red     = "#ab526b"
+green   = "#557665"
+yellow  = "#a66711"
+blue    = "#286983"
+magenta = "#7d649a"
+cyan    = "#45767f"
+white   = "#2a273f"   # "mais forte que o texto": em tema claro é o tom mais escuro, não o branco
+ansi    = ["#575279", "#ab526b", "#557665", "#a66711", "#286983", "#7d649a", "#45767f", "#736d83"]
+brights = ["#66627c", "#ab526b", "#557665", "#a66711", "#286983", "#7d649a", "#45767f", "#dfdad9"]
+
+[diff]
+add    = "#e0eadb"
+change = "#e1e6ea"
+delete = "#f3dcd9"
+text   = "#ddd5d0"
+
+[tabbar]
+bg          = "#efe6dd"
+active_bg   = "#faf4ed"
+active_fg   = "#7d649a"
+inactive_bg = "#efe6dd"
+inactive_fg = "#6b6784"
+hover_bg    = "#f2e9e1"
+hover_fg    = "#286983"
+
+[mascot]
+body        = "#d7827e"
+caption     = "#7d649a"
+caption_dim = "#736d83"
+
+[features]
+glass       = true      # nunca false: desligaria a barra de abas integrada (.wezterm.lua sai cedo)
+opacity     = 0.82      # vidro Acrylic suave; Ctrl+Alt+B alterna a transparência (opaque/none/clear)
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#907aa9", right = "#56949f", bottom = "#d7827e", left = "#d7827e" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "light-ansi"   # herda a paleta ANSI do terminal, na variante clara
+colorize    = true
+pgcli_style = "default"

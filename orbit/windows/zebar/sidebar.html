@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" type="text/css" href="./theme.css" />
+    <link rel="stylesheet" type="text/css" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import * as zebar from './zebar-3.3.1.js';  // cópia local (o esm.sh lento deixava a barra em branco)
+
+      // erros aparecem na própria barra (ajuda a depurar)
+      const showErr = m => document.body.insertAdjacentHTML('beforeend', '<pre style="position:fixed;top:0;left:0;width:40px;font:7px monospace;color:#f55;background:#000;z-index:99;word-break:break-all;white-space:pre-wrap">' + String(m).slice(0, 300) + '</pre>');
+      window.addEventListener('error', e => showErr('ERR ' + e.message));
+      window.addEventListener('unhandledrejection', e => showErr('REJ ' + (e.reason?.message ?? e.reason)));
+
+      const providers = zebar.createProviderGroup({
+        cpu: { type: 'cpu' },
+        memory: { type: 'memory' },
+        audio: { type: 'audio' },
+        hour: { type: 'date', formatting: 'HH' },
+        minute: { type: 'date', formatting: 'mm' },
+        weekday: { type: 'date', formatting: 'EEE' },
+        day: { type: 'date', formatting: 'd' },
+      });
+
+      const app = document.getElementById('app');
+
+      // tema ao vivo: o `theme set` reescreve theme.css; relê a cada segundo e troca as cores sem reiniciar
+      let rerender = null, themeSig = '';
+      const tintCache = new Map(), tintPending = new Set();
+      const themeEl = document.createElement('style');
+      document.head.appendChild(themeEl);
+      let lastTheme = '';
+      async function pollTheme() {
+        try {
+          const css = await (await fetch('./theme.css?t=' + Date.now(), { cache: 'no-store' })).text();
+          if (css && css !== lastTheme) {
+            lastTheme = css;
+            themeEl.textContent = css;
+            themeSig = css.length + '|' + css.replace(/\s+/g, '').slice(0, 400);   // muda quando o tema muda: refaz os ícones
+            tintCache.clear();
+            rerender?.();
+          }
+        } catch {}
+      }
+      pollTheme();
+      setInterval(pollTheme, 1000);
+      const pct = v => (v == null ? '--' : Math.round(v));
+
+      // ícones SVG (não dependem de fonte)
+      const svg = body =>
+        `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+      const SPEAKER = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>';
+      const ICON = {
+        cpu: svg('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>'),
+        regolith: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6" fill="currentColor"/><g style="fill: var(--bg-deep)" fill-opacity=".42"><circle cx="9.4" cy="10" r="1.7"/><circle cx="14.6" cy="13.9" r="2.3"/><circle cx="14" cy="8.6" r="1"/><circle cx="9.3" cy="14.8" r="1.2"/></g><ellipse cx="12" cy="12" rx="11" ry="3.7" transform="rotate(-24 12 12)" fill="none" stroke-width="1.3" style="stroke: var(--accent2)"/></svg>',
+        win: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8.5" height="8.5" rx="1.2"/><rect x="12.5" y="3" width="8.5" height="8.5" rx="1.2"/><rect x="3" y="12.5" width="8.5" height="8.5" rx="1.2"/><rect x="12.5" y="12.5" width="8.5" height="8.5" rx="1.2"/></svg>',
+        spotify: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><g fill="none" stroke-linecap="round" style="stroke: var(--bg-deep)"><path d="M6.8 9.4c3.7-1.1 7.8-.7 10.9 1.2" stroke-width="1.9"/><path d="M7.4 12.6c3.1-.9 6.2-.5 8.8 1.1" stroke-width="1.7"/><path d="M8 15.5c2.5-.6 4.7-.4 6.7.8" stroke-width="1.5"/></g></svg>',
+        tray: svg('<polyline points="6 15 12 9 18 15"/>'),
+        copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
+        term: svg('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'),
+        gpu: svg('<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.5" r="2.5"/><path d="M15 9.5v4M18 9.5v4M6 17v3M18 17v3"/>'),
+        mem: svg('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>'),
+        vol2: svg(SPEAKER + '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'),
+        vol1: svg(SPEAKER + '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>'),
+        mute: svg(SPEAKER + '<path d="M23 9l-6 6M17 9l6 6"/>'),
+      };
+
+      // GPU (NVIDIA): quem lê o nvidia-smi é o vigia (start-shell.ps1), que PULA a leitura quando há jogo em tela
+      // cheia; aqui só se lê o gpu.json que ele escreve.
+      let gpuUsage = null;
+      let gpuOff = true;
+      async function pollGpu() {
+        try {
+          const g = await (await fetch('./gpu.json?t=' + Date.now(), { cache: 'no-store' })).json();
+          const fresh = Date.now() / 1000 - g.ts < 20;
+          gpuOff = !fresh || g.off;
+          gpuUsage = gpuOff ? null : g.util;
+        } catch {
+          gpuOff = true;
+          gpuUsage = null;
+        }
+      }
+      pollGpu();
+      setInterval(pollGpu, 2000);
+
+      // áreas de trabalho virtuais do Windows: o vigia (start-shell.ps1) grava desktops.json
+      let desktops = { count: 1, current: 1 };
+      let holdUntil = 0; // depois de um clique, o número muda na hora e o arquivo (ainda velho) é ignorado por um instante
+      async function pollDesktops() {
+        try {
+          const d = await (await fetch('./desktops.json?t=' + Date.now(), { cache: 'no-store' })).json();
+          const same = d.count === desktops.count && d.current === desktops.current;
+          if (same) { holdUntil = 0; return; }
+          if (Date.now() < holdUntil) return;
+          desktops = d;
+          render(providers.outputMap);
+        } catch {}
+      }
+      pollDesktops();
+      setInterval(pollDesktops, 120);
+
+      // barra de tarefas: o taskd.exe (daemon em C#, ~15 MB) grava windows.json com as janelas abertas e as cópias do Explorer
+      const TASKD = 'C:\\Users\\USUARIO\\.config\\regolith\\taskd.exe';
+      // comandos para o taskd: HTTP local (instantâneo); se falhar, cai no shellExec (abre um processo, mais lento)
+      let tdConf = null;
+      const loadConf = () => fetch('./taskd.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(c => (tdConf = c)).catch(() => {});
+      loadConf();
+      setInterval(loadConf, 3000);                      // o taskd pode reiniciar (porta/token novos)
+      const CMD = { '-Focus': 'focus', '-Close': 'close', '-Min': 'min', '-Hide': 'hide' };
+      // log de diagnóstico (só grava se existir ~\.config\regolith\taskd-debug.on)
+      const dlog = m => { if (tdConf) fetch(`http://127.0.0.1:${tdConf.port}/log?t=${tdConf.token}&m=${encodeURIComponent(m)}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}); };
+      // comandos que só existem via HTTP (menu, launch)
+      const taskdHttp = (path, qs) => { if (tdConf) fetch(`http://127.0.0.1:${tdConf.port}/${path}?t=${tdConf.token}&${qs}`, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}); };
+      function taskd(args) {
+        dlog('cmd ' + args.join(' '));
+        const [flag, ...rest] = args;
+        const fallback = () => { tdConf = null; zebar.shellExec(TASKD, args); loadConf(); };
+        if (!tdConf) return fallback();
+        const qs = flag === '-Preview' ? `y=${rest[0]}&x=${rest[1]}&h=${rest.slice(2).join(',')}` : rest[0] ? `h=${rest[0]}` : '';
+        const path = flag === '-Preview' ? 'preview' : CMD[flag];
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), 500);
+        fetch(`http://127.0.0.1:${tdConf.port}/${path}?t=${tdConf.token}&${qs}`, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal })
+          .then(() => clearTimeout(to), () => { clearTimeout(to); fallback(); });
+      }
+      let tasks = { items: [], ops: [] };
+      let icons = {};
+      let lastTasks = '';
+      async function pollTasks() {
+        try {
+          const txt = await (await fetch('./windows.json?t=' + Date.now(), { cache: 'no-store' })).text();
+          if (txt === lastTasks) return;
+          lastTasks = txt;
+          const t = JSON.parse(txt);
+          if (t.items.some(i => !(i.key in icons))) {
+            try { icons = await (await fetch('./icons.json?t=' + Date.now(), { cache: 'no-store' })).json(); } catch {}
+          }
+          tasks = t;
+          render(providers.outputMap);
+        } catch {}
+      }
+      pollTasks();
+      setInterval(pollTasks, 250);
+
+      // resposta imediata ao clique: marca o app como ativo na hora (o próximo windows.json confirma)
+      const markActive = el => {
+        app.querySelectorAll('.app.active, .btn.active').forEach(x => x.classList.remove('active'));
+        el.classList.add('active');
+      };
+      const ring = (pct, paused) => {
+        const C = 2 * Math.PI * 12;
+        const off = pct < 0 ? C * 0.75 : C * (1 - pct / 100);
+        return `<svg class="ring ${pct < 0 ? 'spin' : ''}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" class="rt"/><circle cx="16" cy="16" r="12" class="rf ${paused ? 'paused' : ''}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 16 16)"/></svg>`;
+      };
+      const shortSpeed = s => { const m = /([\d.,]+)\s*([KMGT]?)B/i.exec(s || ''); return m ? m[1] + m[2].toUpperCase() + '/s' : ''; };
+      const attr = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      // ícones no tema: converte a luminosidade do ícone numa rampa do accent1 do tema (canvas, sem blend-mode). Original no hover/ativo.
+      const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) || 0);
+      function tintOf(key, src) {
+        const ck = key + themeSig;
+        const hit = tintCache.get(ck);
+        if (hit) return hit;
+        if (!tintPending.has(ck)) {
+          tintPending.add(ck);
+          const img = new Image();
+          img.onload = () => {
+            tintPending.delete(ck);
+            if (ck !== key + themeSig) return;
+            const cv = document.createElement('canvas');
+            cv.width = cv.height = 32;
+            const cx = cv.getContext('2d');
+            cx.drawImage(img, 0, 0, 32, 32);
+            const d = cx.getImageData(0, 0, 32, 32), px = d.data;
+            const acc = hex(cssVar('--accent1')), fg = hex(cssVar('--fg'));
+            const lo = acc.map(v => v * 0.5), hi = acc.map((v, i) => v * 0.65 + fg[i] * 0.35);
+            for (let i = 0; i < px.length; i += 4) {
+              const t = 0.15 + 0.85 * ((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255);
+              for (let c = 0; c < 3; c++) px[i + c] = lo[c] + (hi[c] - lo[c]) * t;
+            }
+            cx.putImageData(d, 0, 0);
+            tintCache.set(ck, cv.toDataURL());
+            rerender?.();
+          };
+          img.src = src;
+        }
+        return null;
+      }
+      const PIN = { term: 'wezterm-gui', spotify: 'spotify', regolith: 'regolith-gui' };
+      const PINNED = Object.values(PIN);
+      const pinItem = k => tasks.items.find(i => i.name.toLowerCase() === PIN[k]);
+      const pin = k => {
+        const i = pinItem(k);
+        return i ? { cls: 'running' + (i.active ? ' active' : '') + (i.attn ? ' attn' : ''), attrs: `data-target="${i.target}" data-hwnds="${i.hwnds.join(',')}"` } : { cls: '', attrs: '' };
+      };
+      const tintHtml = (key, src) => {
+        const t = tintOf(key, src);
+        return `<span class="ico ${t ? 'has-t' : ''}"><img class="o" src="${src}" alt="" />${t ? `<img class="t" src="${t}" alt="" />` : ''}</span>`;
+      };
+      function tasksHtml() {
+        const ops = tasks.ops.filter(op => !(op.paused && op.pct <= 0)).map(op => {
+          const tip = [op.label, op.pct >= 0 ? op.pct + '%' + (op.paused ? ' (pausado)' : '') : 'calculando...', op.speed && 'Velocidade: ' + op.speed, op.eta && 'Faltam: ' + op.eta, op.left && 'Itens restantes: ' + op.left].filter(Boolean).join('\n');
+          return `<div class="op ${op.paused ? 'paused' : ''}" data-hwnd="${op.hwnd}" title="${attr(tip)}">
+            <div class="ringbox">${ring(op.pct, op.paused)}<span>${op.pct >= 0 ? op.pct : '…'}</span></div>
+            <div class="spd">${op.paused ? 'pausa' : attr(shortSpeed(op.speed))}</div></div>`;
+        }).join('');
+        const apps = tasks.items.filter(i => !PINNED.includes(i.name.toLowerCase())).map(i => {
+          const src = icons[i.key];
+          const live = i.running !== false;
+          return `<div class="app ${i.active ? 'active' : ''} ${i.attn ? 'attn' : ''} ${live ? '' : 'off'} ${i.pinned ? 'pinned' : ''}" data-key="${attr(i.key)}" title="${live ? '' : attr(i.name + ' (fixado, clique para abrir)')}" ${live ? `data-target="${i.target}" data-hwnds="${i.hwnds.join(',')}"` : ''}>
+            ${src ? tintHtml(i.key, src) : `<em>${attr(i.name.slice(0, 1).toUpperCase())}</em>`}${i.count > 1 ? `<b class="cnt">${i.count}</b>` : ''}</div>`;
+        }).join('');
+        return (ops ? `<div class="ops">${ops}</div><div class="sep"></div>` : '') + apps;
+      }
+
+      let midNode = null, midHtml = '';
+      function render(o) {
+        const midScroll = app.querySelector('.mid')?.scrollTop ?? 0;
+        const n = desktops.count;
+        const workspaces = Array.from({ length: n }, (_, i) =>
+          `<div class="ws ${i + 1 === desktops.current ? 'focused' : ''}" data-idx="${i + 1}" title="Área de trabalho ${i + 1}">${i + 1}</div>`
+        ).join('') + `<div class="ws add" data-add="1" title="Nova área de trabalho">+</div>`;
+        const pTerm = pin('term'), pSpot = pin('spotify'), pReg = pin('regolith');
+        const vol = o.audio?.defaultPlaybackDevice;
+        const volIcon = !vol || vol.volume === 0 ? ICON.mute : vol.volume > 50 ? ICON.vol2 : ICON.vol1;
+        app.innerHTML = `
+          <div class="panel">
+            <div class="top">
+              <div class="btn start" title="Iniciar">${ICON.win}</div>
+              <div class="btn term ${pTerm.cls}" ${pTerm.attrs} ${pTerm.attrs ? '' : 'title="WezTerm (clique: abrir, direito: opções)"'}>${ICON.term}</div>
+              <div class="btn spotify ${pSpot.cls}" ${pSpot.attrs} ${pSpot.attrs ? '' : 'title="Spotify"'}>${ICON.spotify}</div>
+              <div class="btn regolith ${pReg.cls}" ${pReg.attrs} ${pReg.attrs ? '' : 'title="regolith (painel)"'}>${ICON.regolith}</div>
+              <div class="btn tray" title="Ícones ocultos da bandeja (apps em segundo plano)">${ICON.tray}</div>
+              <div class="sep"></div>${workspaces || '<div class="ws dim">-</div>'}</div>
+            <div class="mid"></div>
+            <div class="bottom">
+              <div class="stat cpu ${(o.cpu?.usage ?? 0) > 85 ? 'high' : ''}"><i>${ICON.cpu}</i><span>${pct(o.cpu?.usage)}</span></div>
+              <div class="stat gpu ${(gpuUsage ?? 0) > 85 ? 'high' : ''}"><i>${ICON.gpu}</i><span>${gpuOff ? 'off' : pct(gpuUsage)}</span></div>
+              <div class="stat mem ${(o.memory?.usage ?? 0) > 85 ? 'high' : ''}"><i>${ICON.mem}</i><span>${pct(o.memory?.usage)}</span></div>
+              <div class="stat vol"><i>${volIcon}</i><span>${vol ? pct(vol.volume) : '--'}</span></div>
+              <div class="clock">
+                <div class="hh">${o.hour?.formatted ?? '--'}</div>
+                <div class="mm">${o.minute?.formatted ?? '--'}</div>
+                <div class="date">${o.weekday?.formatted ?? ''}<br />${o.day?.formatted ?? ''}</div>
+              </div>
+            </div>
+          </div>`;
+        // a lista de apps é um nó persistente: só é recriada quando o conteúdo muda (recriar a cada tique zerava o hover e piscava a cor dos ícones)
+        const html = tasksHtml();
+        const slot = app.querySelector('.mid');
+        if (midNode && html === midHtml) slot.replaceWith(midNode);
+        else { slot.innerHTML = html; midNode = slot; midHtml = html; dlog('mid recriado ' + [...slot.children].map(c => { const r = c.getBoundingClientRect(), k = window.devicePixelRatio || 1; return c.className.split(' ')[0] + '@' + Math.round((r.top + r.height / 2) * k) + '/' + Math.round((r.left + r.width / 2) * k); }).join(' ')); }
+        midNode.scrollTop = midScroll;
+      }
+
+      // cliques: área de trabalho -> switch-desktop.ps1
+      const DESKCTL = 'C:\\Users\\USUARIO\\.config\\regolith\\deskctl.exe';
+      const optimistic = next => {
+        desktops = next;
+        holdUntil = Date.now() + 1200;
+        render(providers.outputMap);
+      };
+      app.addEventListener('click', e => {
+        const ws = e.target.closest('.ws[data-idx]');
+        if (ws) {
+          const n = Number(ws.dataset.idx);
+          if (n !== desktops.current) { optimistic({ count: desktops.count, current: n }); zebar.shellExec(DESKCTL, ['-To', String(n)]); }
+        } else if (e.target.closest('.ws[data-add]')) {
+          optimistic({ count: desktops.count + 1, current: desktops.count + 1 });
+          zebar.shellExec(DESKCTL, ['-New']);
+        }
+      });
+      app.addEventListener('wheel', e => {
+        if (!e.target.closest('.stat.vol')) return;
+        const audio = providers.outputMap.audio;
+        const cur = audio?.defaultPlaybackDevice?.volume;
+        if (cur == null) return;
+        audio.setVolume(Math.max(0, Math.min(100, cur + (e.deltaY < 0 ? 5 : -5))));
+      });
+
+      app.addEventListener('click', e => {
+        const a = e.target.closest('.app[data-target], .btn[data-target]');
+        const op = e.target.closest('.op[data-hwnd]');
+        dlog('click ' + (a ? 'app target=' + a.dataset.target + ' active=' + a.classList.contains('active') : op ? 'op' : e.target.className));
+        if (a) { markActive(a); taskd(['-Focus', a.dataset.target]); }
+        else if (op) taskd(['-Focus', op.dataset.hwnd]);
+      });
+      // app fixado e fechado: clique abre
+      app.addEventListener('click', e => {
+        const off = e.target.closest('.app.off');
+        if (off) taskdHttp('launch', 'k=' + encodeURIComponent(off.dataset.key));
+      });
+      // botão direito num app: menu (fixar/desafixar, abrir, fechar)
+      app.addEventListener('contextmenu', e => {
+        const el = e.target.closest('.app[data-key]');
+        if (!el) return;
+        e.preventDefault();
+        const r = el.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+        taskdHttp('menu', `y=${Math.round((r.top + r.height / 2) * k)}&x=${Math.round(app.clientWidth * k)}&k=${encodeURIComponent(el.dataset.key)}&h=${el.dataset.target || 0}`);
+      });
+      app.addEventListener('auxclick', e => {       // clique do meio fecha a janela (igual à barra nativa)
+        const a = e.target.closest('.app[data-target], .btn[data-target]');
+        if (a && e.button === 1) { e.preventDefault(); taskd(['-Close', a.dataset.target]); }
+      });
+      app.addEventListener('wheel', e => {
+        const mid = e.target.closest('.mid');
+        if (mid) mid.scrollTop += e.deltaY;
+      });
+
+      // miniaturas ao passar o mouse: o taskd mostra uma janelinha nativa com a prévia ao vivo
+      let hoverKey = null, hoverTimer = null, hideTimer = null, previewUp = false;
+      const hoverEl = e => e.target.closest('.app[data-hwnds], .btn[data-hwnds]');
+      app.addEventListener('mouseover', e => {
+        const el = hoverEl(e);
+        if (!el) return;
+        const key = el.dataset.hwnds;
+        clearTimeout(hideTimer);
+        if (key === hoverKey) return;
+        hoverKey = key;
+        dlog('hover ' + key);
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+          const r = el.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+          taskd(['-Preview', String(Math.round((r.top + r.height / 2) * k)), String(Math.round(app.clientWidth * k)), ...key.split(',')]);
+          previewUp = true;
+        }, previewUp ? 80 : 350);
+      });
+      app.addEventListener('mouseout', e => {
+        if (!hoverEl(e) || hoverEl({ target: e.relatedTarget ?? document.body })) return;
+        hoverKey = null;
+        dlog('hover fim');
+        clearTimeout(hoverTimer);
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => { if (previewUp) { previewUp = false; taskd(['-Hide']); } }, 250);
+      });
+
+      const popup = name => zebar.startWidgetPreset(name, 'default', { packId: 'regolith' });
+      const PS = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+      app.addEventListener('click', e => {
+        if (e.target.closest('.stat.cpu')) popup('popup-cpu');
+        else if (e.target.closest('.stat.gpu')) popup('popup-gpu');
+        else if (e.target.closest('.stat.mem')) popup('popup-mem');
+        else if (e.target.closest('.stat.vol')) popup('popup-vol');
+        else if (e.target.closest('.clock')) popup('popup-cal');
+        else if (e.target.closest('.tray')) popup('popup-tray');
+        else if (e.target.closest('.spotify:not([data-target])')) zebar.shellExec('C:\\Users\\USUARIO\\AppData\\Roaming\\Spotify\\Spotify.exe', ['--remote-debugging-port=9222', '--remote-allow-origins=http://127.0.0.1:9222']); // com a porta de debug, o `theme set` repinta o Spotify ao vivo
+        else if (e.target.closest('.regolith:not([data-target])')) zebar.shellExec('C:\\Users\\USUARIO\\AppData\\Local\\regolith-gui\\regolith-gui.exe', []);
+        else if (e.target.closest('.start')) zebar.shellExec(PS, ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', "(New-Object -ComObject WScript.Shell).SendKeys('^{ESC}')"]);
+        else if (e.target.closest('.term:not([data-target])')) {
+          // abre o WezTerm, ou traz a janela existente para frente
+          zebar.shellExec(PS, ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', "$p=Get-Process wezterm-gui -EA SilentlyContinue|Select -First 1; if($p){(New-Object -ComObject WScript.Shell).AppActivate($p.Id)|Out-Null}else{Start-Process 'C:\\Program Files\\WezTerm\\wezterm-gui.exe'}"]);
+        }
+      });
+      app.addEventListener('contextmenu', e => {
+        if (e.target.closest('.term')) { e.preventDefault(); popup('popup-term'); }
+      });
+
+      rerender = () => render(providers.outputMap);
+      render(providers.outputMap);
+      providers.onOutput(() => render(providers.outputMap));
+    </script>
+  </body>
+</html>

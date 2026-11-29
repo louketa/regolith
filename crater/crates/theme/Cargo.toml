@@ -1,0 +1,20 @@
+[package]
+name = "theme-engine"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "theme_engine"
+
+[[bin]]
+name = "theme"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.104"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+libc = "0.2"
+regex = "1.13.1"
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+toml = { version = "0.9", features = ["preserve_order"] }
+x11rb = "0.13"

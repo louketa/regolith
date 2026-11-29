@@ -1,0 +1,64 @@
+# Mono Cyan — Ciano elétrico sobre preto — monocromático em ciano
+name  = "mono-cyan"
+label = "Mono Cyan"
+kind  = "dark"
+
+[colors]
+bg      = "#020c0d"
+bg_alt  = "#071617"
+bg_deep = "#010808"
+fg      = "#8af9ff"
+dim     = "#2f737a"
+subtle  = "#3f9aa3"
+delim   = "#5cc2cc"
+line    = "#0d282a"
+sel     = "#0f444a"
+sel_fg  = "#d9fcff"
+accent1 = "#00e9ff"
+accent2 = "#7defff"
+red     = "#ff5555"
+green   = "#00e9ff"
+yellow  = "#5effe4"
+blue    = "#009cc8"
+magenta = "#2bdfff"
+cyan    = "#7defff"
+white   = "#ffffff"
+ansi    = ["#071617", "#ff5555", "#00e9ff", "#5effe4", "#009cc8", "#2bdfff", "#7defff", "#8af9ff"]
+brights = ["#2f737a", "#ff7a7a", "#66f3ff", "#9affed", "#33b9e0", "#66e6ff", "#a8f3ff", "#d9fcff"]
+
+[diff]
+add    = "#02383d"
+change = "#022832"
+delete = "#351b15"
+text   = "#0f444a"
+
+[tabbar]
+bg          = "#010808"
+active_bg   = "#020c0d"
+active_fg   = "#7defff"
+inactive_bg = "#010808"
+inactive_fg = "#2f737a"
+hover_bg    = "#071617"
+hover_fg    = "#00e9ff"
+
+[mascot]
+body        = "#00e9ff"
+caption     = "#7defff"
+caption_dim = "#2f737a"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#7defff", right = "#7defff", bottom = "#00e9ff", left = "#00e9ff" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

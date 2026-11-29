@@ -1,0 +1,7 @@
+name = "GIT"
+description = "git status do shopee-project"
+source = "git status --short --branch"
+cwd = "~/repo/shopee-project"
+refresh = 3
+format = "lines"
+view = "list"

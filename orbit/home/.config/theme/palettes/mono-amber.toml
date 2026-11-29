@@ -1,0 +1,64 @@
+# Mono Amber — Fósforo âmbar sobre preto — o Matrix em amarelo/bege
+name  = "mono-amber"
+label = "Mono Amber"
+kind  = "dark"
+
+[colors]
+bg      = "#0d0903"
+bg_alt  = "#171209"
+bg_deep = "#080502"
+fg      = "#f6d9ad"
+dim     = "#79633a"
+subtle  = "#a2844d"
+delim   = "#c7aa76"
+line    = "#2a2111"
+sel     = "#4a3817"
+sel_fg  = "#fcf2e2"
+accent1 = "#edba61"
+accent2 = "#f5daa3"
+red     = "#ff5555"
+green   = "#edba61"
+yellow  = "#f5c6a9"
+blue    = "#c69d16"
+magenta = "#efcb73"
+cyan    = "#f5daa3"
+white   = "#ffffff"
+ansi    = ["#171209", "#ff5555", "#edba61", "#f5c6a9", "#c69d16", "#efcb73", "#f5daa3", "#f6d9ad"]
+brights = ["#79633a", "#ff7a7a", "#f3d196", "#f9dbc9", "#d6bb60", "#f3d894", "#f8e6bf", "#fcf2e2"]
+
+[diff]
+add    = "#3e2b09"
+change = "#312707"
+delete = "#351b15"
+text   = "#4a3817"
+
+[tabbar]
+bg          = "#080502"
+active_bg   = "#0d0903"
+active_fg   = "#f5daa3"
+inactive_bg = "#080502"
+inactive_fg = "#79633a"
+hover_bg    = "#171209"
+hover_fg    = "#edba61"
+
+[mascot]
+body        = "#edba61"
+caption     = "#f5daa3"
+caption_dim = "#79633a"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#f5daa3", right = "#f5daa3", bottom = "#edba61", left = "#edba61" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

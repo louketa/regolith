@@ -1,0 +1,16 @@
+# Containers de exemplo. Copie para ~/.config/regolith/tabs/ para ganhar a aba.
+name = "DOCKER"
+description = "docker compose de um projeto"
+source = "docker compose ps -a --format json"
+cwd = "~/repo/meu-projeto"
+refresh = 5
+format = "json"
+view = "table"
+columns = ["Service", "State", "Status", "Image"]
+
+# A linha selecionada chega por variável: $FIELD_SERVICE, $COL_1, $ROW (nunca interpolada no comando).
+[[actions]]
+key = "R"
+label = "reiniciar"
+run = 'docker compose restart "$FIELD_SERVICE"'
+confirm = true

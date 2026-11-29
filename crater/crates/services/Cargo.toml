@@ -1,0 +1,10 @@
+[package]
+name = "services"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.104"
+libc = "0.2"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = { version = "0.9", features = ["preserve_order"] }

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" type="text/css" href="./theme.css" />
+    <link rel="stylesheet" type="text/css" href="./popup.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import * as zebar from './zebar-3.3.1.js';  // cópia local (o esm.sh lento deixava a barra em branco)
+
+      // erros aparecem no topo do popup (ajuda a depurar)
+      const showErr = m => document.body.insertAdjacentHTML('beforeend', '<pre class="err">' + m + '</pre>');
+      window.addEventListener('error', e => showErr('ERR ' + e.message));
+      window.addEventListener('unhandledrejection', e => showErr('REJ ' + (e.reason?.message ?? e.reason)));
+
+      const widget = zebar.currentWidget();
+      const kind = widget.name.replace('popup-', '');
+      const app = document.getElementById('app');
+
+      // fecha ao perder o foco ou com Esc
+      const win = widget.tauriWindow ?? widget.window?.tauri;
+      const closeSelf = () => (widget.close ? widget.close() : win?.close());
+      win?.onFocusChanged(({ payload: focused }) => { if (!focused) closeSelf(); });
+      window.addEventListener('keydown', e => e.key === 'Escape' && closeSelf());
+
+      // tema ao vivo (o `theme set` reescreve theme.css)
+      const themeEl = document.createElement('style');
+      document.head.appendChild(themeEl);
+      let lastTheme = '';
+      async function pollTheme() {
+        try {
+          const css = await (await fetch('./theme.css?t=' + Date.now(), { cache: 'no-store' })).text();
+          if (css && css !== lastTheme) { lastTheme = css; themeEl.textContent = css; }
+        } catch {}
+      }
+      pollTheme();
+      setInterval(pollTheme, 1000);
+
+      const PS = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+      const WEZ = 'C:\\Program Files\\WezTerm\\';
+      const AUDIO_SCRIPT = 'C:\\Users\\USUARIO\\.config\\regolith\\set-audio-device.ps1';
+      const run = (exe, args = []) => { zebar.shellExec(exe, args); closeSelf(); };
+      const fmtGB = b => (b / 1024 ** 3).toFixed(1);
+      const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const bar = pct => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>`;
+      const row = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
+      const svg = body => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+      const I = {
+        prev: svg('<polygon points="19 20 9 12 19 4 19 20" fill="currentColor"/><line x1="5" y1="19" x2="5" y2="5"/>'),
+        next: svg('<polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" y1="5" x2="19" y2="19"/>'),
+        play: svg('<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>'),
+        pause: svg('<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>'),
+        spk: svg('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'),
+        mute: svg('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M23 9l-6 6M17 9l6 6"/>'),
+      };
+
+      async function readJson(file) {
+        try { return await (await fetch('./' + file + '?t=' + Date.now(), { cache: 'no-store' })).json(); }
+        catch { return null; }
+      }
+
+      // só instancia os providers que este popup usa
+      const PROVIDERS = {
+        cpu: { cpu: { type: 'cpu', refreshInterval: 1000 } },
+        mem: { memory: { type: 'memory', refreshInterval: 1000 } },
+        vol: { audio: { type: 'audio' }, media: { type: 'media' } },
+        tray: { systray: { type: 'systray' } },
+      }[kind];
+      const providers = PROVIDERS ? zebar.createProviderGroup(PROVIDERS) : null;
+      const out = () => providers?.outputMap ?? {};
+
+      let cpuInfo = null;
+      let gpu = null;
+      let sig = ''; // assinatura da última renderização "estrutural" (vol/tray), para não recriar o DOM à toa
+
+      // ---------- CPU / MEM / GPU / TERMINAL ----------
+      function viewStats() {
+        const o = out();
+        if (kind === 'cpu') {
+          const c = o.cpu;
+          const u = c?.usage ?? 0;
+          return `<h1>CPU</h1><div class="sub">${esc(cpuInfo?.name || c?.vendor || '')}</div>
+            <div class="big">${Math.round(u)}%</div>${bar(u)}
+            ${row('Frequência', c && c.frequency > 0 ? (c.frequency / 1000).toFixed(2) + ' GHz' : cpuInfo?.baseMhz ? 'base ' + (cpuInfo.baseMhz / 1000).toFixed(2) + ' GHz' : '--')}
+            ${row('Núcleos', c ? c.physicalCoreCount + ' / ' + c.logicalCoreCount + ' threads' : '--')}
+            <button data-act="taskmgr">Abrir Gerenciador de Tarefas</button>`;
+        }
+        if (kind === 'mem') {
+          const m = o.memory;
+          const u = m?.usage ?? 0;
+          return `<h1>Memória</h1>
+            <div class="big">${Math.round(u)}%</div>${bar(u)}
+            ${row('Em uso', m ? fmtGB(m.usedMemory) + ' GB' : '--')}
+            ${row('Livre', m ? fmtGB(m.freeMemory) + ' GB' : '--')}
+            ${row('Total', m ? fmtGB(m.totalMemory) + ' GB' : '--')}
+            ${row('Swap', m ? fmtGB(m.usedSwap) + ' / ' + fmtGB(m.totalSwap) + ' GB' : '--')}
+            <button data-act="resmon">Abrir Monitor de Recursos</button>`;
+        }
+        if (kind === 'gpu') {
+          const fresh = gpu && Date.now() / 1000 - gpu.ts < 20;
+          if (!fresh || gpu.off) {
+            return `<h1>GPU</h1><div class="sub">${esc(gpu?.name ?? '')}</div><div class="off">Leitura pausada (jogo em tela cheia ou desligada)</div>
+              <button data-act="taskmgr">Abrir Gerenciador de Tarefas</button>`;
+          }
+          return `<h1>GPU</h1><div class="sub">${esc(gpu.name)}</div>
+            <div class="big">${gpu.util}%</div>${bar(gpu.util)}
+            ${row('VRAM', (gpu.memUsed / 1024).toFixed(1) + ' / ' + (gpu.memTotal / 1024).toFixed(1) + ' GB')}
+            ${row('Temperatura', gpu.temp + ' °C')}
+            ${row('Consumo', Math.round(gpu.power) + ' W')}
+            ${row('Clock', gpu.clock + ' MHz')}
+            <button data-act="taskmgr">Abrir Gerenciador de Tarefas</button>`;
+        }
+        // term
+        return `<h1>WezTerm</h1>
+          <button data-act="wez-new-window">Nova janela</button>
+          <button data-act="wez-new-tab">Nova aba</button>
+          <button data-act="wez-focus">Trazer para frente</button>`;
+      }
+
+      // ---------- VOLUME + MÍDIA ----------
+      let dragging = false;
+      function viewVolume() {
+        const { audio, media } = out();
+        const dev = audio?.defaultPlaybackDevice;
+        const devices = audio?.playbackDevices ?? [];
+        const s = media?.currentSession;
+        const nextSig = JSON.stringify([devices.map(d => [d.deviceId, d.name, d.isDefaultPlayback]), dev?.isMuted, s?.title, s?.artist, s?.isPlaying]);
+        if (nextSig !== sig) {
+          sig = nextSig;
+          const vol = dev ? Math.round(dev.volume) : 0;
+          const list = devices.map(d => `<div class="dev ${d.isDefaultPlayback ? 'on' : ''}" data-id="${esc(d.deviceId)}"><span class="dot"></span><span class="nm">${esc(d.name)}</span></div>`).join('');
+          const mediaHtml = s
+            ? `<div class="media"><div class="mt">${esc(s.title ?? 'Sem título')}</div><div class="ma">${esc(s.artist ?? '')}</div>
+               <div class="ctl"><button data-act="m-prev">${I.prev}</button><button data-act="m-toggle">${s.isPlaying ? I.pause : I.play}</button><button data-act="m-next">${I.next}</button></div></div>`
+            : `<div class="media"><div class="ma">Nenhuma mídia tocando</div></div>`;
+          app.innerHTML = `<div class="card">
+            <h1>Som</h1>
+            <div class="vrow"><button class="ic" data-act="mute">${dev?.isMuted ? I.mute : I.spk}</button>
+              <input id="vol" type="range" min="0" max="100" value="${vol}" /><b id="volv">${vol}</b></div>
+            <div class="sec">Saída</div><div class="devs">${list || '<div class="off">Nenhum dispositivo</div>'}</div>
+            <div class="sec">Multimídia</div>${mediaHtml}</div>`;
+          const r = document.getElementById('vol');
+          r.addEventListener('pointerdown', () => (dragging = true));
+          window.addEventListener('pointerup', () => (dragging = false));
+          r.addEventListener('input', () => { document.getElementById('volv').textContent = r.value; audio?.setVolume(Number(r.value)); });
+        } else if (!dragging && dev) {
+          const r = document.getElementById('vol');
+          if (r) { r.value = Math.round(dev.volume); document.getElementById('volv').textContent = Math.round(dev.volume); }
+        }
+      }
+
+      // ---------- CALENDÁRIO ----------
+      const MONTHS = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+      let cal = { y: new Date().getFullYear(), m: new Date().getMonth() };
+      function viewCalendar() {
+        const today = new Date();
+        const first = new Date(cal.y, cal.m, 1);
+        const days = new Date(cal.y, cal.m + 1, 0).getDate();
+        const lead = first.getDay(); // domingo = 0
+        let cells = '';
+        for (let i = 0; i < lead; i++) cells += '<div class="d empty"></div>';
+        for (let d = 1; d <= days; d++) {
+          const isToday = d === today.getDate() && cal.m === today.getMonth() && cal.y === today.getFullYear();
+          const wk = new Date(cal.y, cal.m, d).getDay();
+          cells += `<div class="d ${isToday ? 'today' : ''} ${wk === 0 || wk === 6 ? 'we' : ''}">${d}</div>`;
+        }
+        app.innerHTML = `<div class="card">
+          <div class="calhead"><button class="ic" data-act="c-prev">‹</button><div class="ct">${MONTHS[cal.m]} ${cal.y}</div><button class="ic" data-act="c-next">›</button></div>
+          <div class="cal"><div class="w">D</div><div class="w">S</div><div class="w">T</div><div class="w">Q</div><div class="w">Q</div><div class="w">S</div><div class="w">S</div>${cells}</div>
+          <button data-act="c-today">Hoje · ${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}</button></div>`;
+      }
+
+      // ---------- BANDEJA (apps em segundo plano) ----------
+      function viewTray() {
+        const st = out().systray;
+        const icons = st?.icons ?? [];
+        const nextSig = JSON.stringify(icons.map(i => [i.id, i.iconHash, i.tooltip]));
+        if (nextSig === sig) return;
+        sig = nextSig;
+        const grid = icons.map(i => `<div class="ti" data-id="${esc(i.id)}" title="${esc(i.tooltip)}"><img src="${i.iconUrl}" alt="" /></div>`).join('');
+        app.innerHTML = `<div class="card"><h1>Em segundo plano</h1>
+          <div class="grid">${grid || '<div class="off">Nenhum app na bandeja</div>'}</div>
+          <div class="hint">clique: abrir · direito: menu</div></div>`;
+      }
+
+      function render() {
+        if (kind === 'vol') return viewVolume();
+        if (kind === 'tray') return viewTray();
+        if (kind === 'cal') return; // o calendário só redesenha ao navegar
+        app.innerHTML = `<div class="card">${viewStats()}</div>`;
+      }
+
+      // ---------- cliques ----------
+      app.addEventListener('click', e => {
+        const o = out();
+        const dev = e.target.closest('.dev');
+        if (dev) { zebar.shellExec(PS, ['-NoProfile', '-WindowStyle', 'Hidden', '-File', AUDIO_SCRIPT, '-Id', dev.dataset.id]); return; }
+        const ti = e.target.closest('.ti');
+        if (ti) { o.systray?.onLeftClick(ti.dataset.id); closeSelf(); return; }
+        const act = e.target.closest('button')?.dataset.act;
+        if (!act) return;
+        if (act === 'taskmgr') run('C:\\Windows\\System32\\taskmgr.exe');
+        else if (act === 'resmon') run('C:\\Windows\\System32\\resmon.exe');
+        else if (act === 'wez-new-window') run(WEZ + 'wezterm-gui.exe', ['start']);
+        else if (act === 'wez-new-tab') run(WEZ + 'wezterm.exe', ['cli', 'spawn']);
+        else if (act === 'wez-focus') run(PS, ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', "$p=Get-Process wezterm-gui -EA SilentlyContinue|Select -First 1; if($p){(New-Object -ComObject WScript.Shell).AppActivate($p.Id)|Out-Null}else{Start-Process 'C:\\Program Files\\WezTerm\\wezterm-gui.exe'}"]);
+        else if (act === 'mute') o.audio?.setMute(!o.audio.defaultPlaybackDevice?.isMuted);
+        else if (act === 'm-prev') o.media?.previous();
+        else if (act === 'm-toggle') o.media?.togglePlayPause();
+        else if (act === 'm-next') o.media?.next();
+        else if (act === 'c-prev') { cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } viewCalendar(); }
+        else if (act === 'c-next') { cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } viewCalendar(); }
+        else if (act === 'c-today') { cal = { y: new Date().getFullYear(), m: new Date().getMonth() }; viewCalendar(); }
+      });
+      app.addEventListener('contextmenu', e => {
+        const ti = e.target.closest('.ti');
+        if (ti) { e.preventDefault(); out().systray?.onRightClick(ti.dataset.id); }
+      });
+
+      async function poll() {
+        if (kind === 'gpu') gpu = await readJson('gpu.json');
+        if (kind === 'cpu') cpuInfo = cpuInfo ?? (await readJson('cpu.json'));
+        render();
+      }
+
+      if (kind === 'cal') viewCalendar();
+      providers?.onOutput(render);
+      poll();
+      if (kind === 'gpu' || kind === 'cpu') setInterval(poll, 1000);
+    </script>
+  </body>
+</html>

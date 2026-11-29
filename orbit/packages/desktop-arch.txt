@@ -1,0 +1,39 @@
+# Desktop do Arch nativo (niri + noctalia): pacotes dos repositórios oficiais. Instalado por scripts/deps.sh só com
+# pacman e fora do WSL. Lista curada à mão (não é regenerada pelo backup.sh): o que o config do niri, o `theme` e os
+# scripts do orbit/linux usam. Os de AUR ficam em desktop-aur.txt.
+niri
+noctalia
+xwayland-satellite
+alacritty
+brightnessctl
+playerctl
+pipewire
+pipewire-alsa
+pipewire-pulse
+pipewire-jack
+wireplumber
+polkit
+xfce-polkit
+mako
+dunst
+rofimoji
+greetd
+greetd-tuigreet
+xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
+qt5ct
+qt6ct
+kvantum
+kvantum-qt5
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+ttf-firacode-nerd
+bluez
+bluez-utils
+pavucontrol
+networkmanager
+thunar
+libnotify
+jq
+xdg-user-dirs

@@ -1,0 +1,4 @@
+[include]
+	path = ~/.config/theme/build/current/delta.gitconfig
+[include]
+	path = ~/.gitconfig.local

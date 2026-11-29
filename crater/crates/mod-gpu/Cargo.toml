@@ -1,0 +1,15 @@
+[package]
+name = "mod-gpu"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "mod_gpu"
+
+[dependencies]
+anyhow = "1.0.104"
+ratatui = "0.30.2"
+regex = "1.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+theme-engine = { path = "../theme" }

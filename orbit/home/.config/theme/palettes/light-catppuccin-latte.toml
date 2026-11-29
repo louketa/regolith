@@ -1,0 +1,64 @@
+# Catppuccin Latte — Tema claro: creme-lavanda suave com mauve e azul (inspirado no Catppuccin Latte)
+name  = "light-catppuccin-latte"
+label = "Catppuccin Latte"
+kind  = "light"
+
+[colors]
+bg      = "#eff1f5"
+bg_alt  = "#e6e9ef"
+bg_deep = "#dce0e8"
+fg      = "#4c4f69"
+dim     = "#6a6d81"
+subtle  = "#64677a"
+delim   = "#5f6275"
+line    = "#ccd0da"
+sel     = "#c9cfe0"
+sel_fg  = "#4c4f69"
+accent1 = "#8839ef"
+accent2 = "#13777d"
+red     = "#d20f39"
+green   = "#317b21"
+yellow  = "#9f6515"
+blue    = "#1560f5"
+magenta = "#c41e98"
+cyan    = "#13777d"
+white   = "#232634"   # "mais forte que o texto": em tema claro é o tom mais escuro, não o branco
+ansi    = ["#4c4f69", "#d20f39", "#317b21", "#9f6515", "#1560f5", "#c41e98", "#13777d", "#6a6d81"]
+brights = ["#5f6275", "#d20f39", "#317b21", "#9f6515", "#1560f5", "#c41e98", "#13777d", "#bcc0cc"]
+
+[diff]
+add    = "#d6efd0"
+change = "#d3def9"
+delete = "#f7d3da"
+text   = "#c5d1f2"
+
+[tabbar]
+bg          = "#dce0e8"
+active_bg   = "#eff1f5"
+active_fg   = "#8839ef"
+inactive_bg = "#dce0e8"
+inactive_fg = "#64677a"
+hover_bg    = "#e6e9ef"
+hover_fg    = "#1560f5"
+
+[mascot]
+body        = "#ea76cb"
+caption     = "#8839ef"
+caption_dim = "#6a6d81"
+
+[features]
+glass       = true      # nunca false: desligaria a barra de abas integrada (.wezterm.lua sai cedo)
+opacity     = 0.82      # vidro Acrylic suave; Ctrl+Alt+B alterna a transparência (opaque/none/clear)
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#8839ef", right = "#1e66f5", bottom = "#ea76cb", left = "#ea76cb" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "light-ansi"   # herda a paleta ANSI do terminal, na variante clara
+colorize    = true
+pgcli_style = "default"

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>regolith</title>
+<link rel="stylesheet" href="css/app.css">
+<script>
+// pinta o último tema antes de qualquer coisa: sem clarão ao abrir
+try {
+  const c = JSON.parse(localStorage.getItem('regolith.colors') || 'null');
+  if (c) for (const [k, v] of Object.entries(c)) document.documentElement.style.setProperty('--' + k.replace(/_/g, '-'), v);
+} catch (e) {}
+</script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+
+<div class="app" id="app">
+  <header class="titlebar" id="titlebar">
+    <div class="brand"><span class="brand-moon" id="brandMoon"></span><span class="brand-name">regolith</span></div>
+    <button class="search-pill" id="searchPill"><span id="searchIcon"></span><span>Buscar ou executar…</span><kbd>Ctrl K</kbd></button>
+    <div class="conn" id="conn"><i></i><span>conectando</span></div>
+    <div class="winbtns">
+      <button data-win="min" aria-label="Minimizar"></button>
+      <button data-win="max" aria-label="Maximizar"></button>
+      <button data-win="close" class="close" aria-label="Fechar"></button>
+    </div>
+  </header>
+  <nav class="rail" id="rail"><i class="rail-pill" id="railPill"></i></nav>
+  <main class="view" id="view"></main>
+</div>
+
+<div class="palette-wrap" id="paletteWrap"></div>
+<div class="toasts" id="toasts"></div>
+<div class="down" id="down"><div class="down-card">
+  <div class="down-ico" id="downIco"></div>
+  <h2>Sem conexão com o WSL</h2>
+  <p id="downMsg">O backend não respondeu.</p>
+  <button class="btn primary" id="downRetry">Tentar de novo</button>
+</div></div>
+<div class="edges" id="edges"></div>
+
+<script src="js/contrast.js"></script>
+<script src="js/core.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/home.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/gpu.js"></script>
+<script src="js/pstates.js"></script>
+<script src="js/qwen.js"></script>
+<script src="js/renders.js"></script>
+<script src="js/gpuhub.js"></script>
+<script src="js/wtf.js"></script>
+<script src="js/smith.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/ssh.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

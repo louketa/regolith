@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Escolha da conta do Claude Code (fzf) para o popup do tmux: prefixo + a.
+# Enter abre uma janela nova do tmux, no diretório do pane atual, com o Claude da conta escolhida.
+# Espelha os aliases do .zshrc (claude-work / claude-personal); se mudar lá, mude aqui.
+# Uso: claude-pick [diretório]
+export PATH="$HOME/.local/bin:$PATH"   # o servidor do tmux não tem ~/.local/bin no PATH
+
+dir=${1:-$PWD}
+
+sel=$(printf '%s\n' \
+  'empresa   (claude-work)' \
+  'pessoal   (claude-personal)' |
+  fzf --prompt='claude> ' --reverse --height=100% --border=none --no-sort \
+      --header='Enter abre numa janela nova · Esc cancela' \
+      --color='bg:-1,fg:-1,bg+:-1,fg+:-1:reverse:bold,prompt:-1:bold,pointer:-1,info:-1,header:-1:dim,border:-1,gutter:-1')
+[ -n "$sel" ] || exit 0
+
+case $sel in
+  empresa*)
+    tmux new-window -c "$dir" -n claude-work "claude"
+    ;;
+  pessoal*)
+    tmux new-window -c "$dir" -n claude-personal "CLAUDE_CONFIG_DIR=$HOME/.claude-personal claude"
+    ;;
+esac

@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Busca de tema (fzf) para o popup do tmux: prefixo + -.
+# Abre com o cursor no tema ativo; cada item destacado já vira prévia ao vivo (`theme preview --live`:
+# WezTerm, tmux e shells; o estado não muda). Enter aplica (`theme set`), Esc volta ao tema original.
+export PATH="$HOME/.local/bin:$PATH"   # o servidor do tmux não tem ~/.local/bin no PATH (theme sumia e a lista ficava vazia)
+for d in "${WINHOME:-}" /mnt/c/Users/* "$HOME"; do [ -n "$d" ] && [ -e "$d/.theme_uv" ] && break; done
+UV="$d/.theme_uv"   # WezTerm grava aqui ao aplicar a troca instantânea (confirmação)
+# Sem cores fixas: fundo/texto do fzf são os do popup (`popup-style` do tmux, que muda ao vivo a cada prévia) e o
+# destaque é negrito/inverso. Assim o popup acompanha o tema em foco sem reabrir o fzf (reabrir piscava).
+unset FZF_DEFAULT_OPTS
+# linha da lista: "<coração> <nome> [*]  <bolinhas>"; o nome é o 1º campo que não é coração (nem o "*" do tema ativo)
+name_of() { awk '{ for (i = 1; i <= NF; i++) if ($i != "*" && $i != "♥" && $i != "♡") { print $i; exit } }'; }
+FAV="$HOME/.config/theme/favorites"   # um tema por linha
+
+# modos internos chamados pelo fzf: --toggle <linha> (favorita/desfavorita), --mode (todos <-> só favoritos), --list
+if [ "$1" = "--toggle" ]; then
+  name=$(name_of <<<"$2")
+  [ -n "$name" ] || exit 0
+  mkdir -p "$(dirname "$FAV")"; touch "$FAV"
+  if grep -qxF "$name" "$FAV"; then grep -vxF "$name" "$FAV" > "$FAV.tmp"; mv "$FAV.tmp" "$FAV"; else echo "$name" >> "$FAV"; fi
+  exit 0
+fi
+if [ "$1" = "--mode" ]; then
+  if [ "$(cat "$PICK_TOK.mode" 2>/dev/null)" = fav ]; then echo all > "$PICK_TOK.mode"; echo "change-prompt(tema> )"
+  else echo fav > "$PICK_TOK.mode"; echo "change-prompt(favoritos> )"; fi
+  exit 0
+fi
+gen_list() {
+  RAW_LIST=$(theme list) CUR=$(theme current) FAV_FILE="$FAV" MODE=$(cat "$PICK_TOK.mode" 2>/dev/null) python3 -I - <<'PY'
+import tomllib, os
+names = [l[2:].split()[0] for l in os.environ["RAW_LIST"].splitlines()]
+try: favs = set(open(os.environ["FAV_FILE"]).read().split())
+except OSError: favs = set()
+if os.environ.get("MODE") == "fav": names = [n for n in names if n in favs]
+w = max((len(n) for n in names), default=0) + 2
+KEYS = ("accent1", "accent2", "red", "green", "yellow", "blue", "magenta", "cyan")
+for n in names:
+    try:
+        c = tomllib.load(open(os.path.expanduser(f"~/.config/theme/palettes/{n}.toml"), "rb"))["colors"]
+    except Exception:
+        c = {}
+    seen, dots = set(), []
+    for k in KEYS:
+        h = c.get(k)
+        if h and h.lower() not in seen:
+            seen.add(h.lower())
+            dots.append("\x1b[38;2;%d;%d;%dm\u2b24" % tuple(int(h[i:i+2], 16) for i in (1, 3, 5)))
+    heart = "\x1b[31m\u2665\x1b[0m" if n in favs else "\x1b[2m\u2661\x1b[0m"
+    print(heart + " " + n.ljust(w) + ("*" if n == os.environ["CUR"] else " ") + "  " + " ".join(dots) + "\x1b[0m")
+PY
+}
+if [ "$1" = "--list" ]; then gen_list; exit 0; fi
+
+# modo interno: chamado pelo fzf a cada item destacado. A prévia roda na hora (sem debounce); se uma já está
+# rodando, só registra o item mais novo e o worker em andamento o aplica em seguida (pula os intermediários).
+if [ "$1" = "--preview" ]; then
+  name=$(name_of <<<"$2")
+  [ -n "$name" ] || exit 0
+  echo "$name" > "$PICK_TOK"
+  worker() {
+    exec 9>"$PICK_TOK.lock"
+    flock -n 9 || return 0                                      # já há um worker: ele pega o item novo
+    while :; do
+      n=$(cat "$PICK_TOK" 2>/dev/null)
+      [ -n "$n" ] && [ "$n" != "$(cat "$PICK_TOK.done" 2>/dev/null)" ] || break
+      echo "$n" > "$PICK_TOK.done"
+      # --live: WezTerm recolore só por override (sem reescrever/recarregar o arquivo dele). Cada override custa
+      # ~300 ms dentro do WezTerm, então o próximo só sai depois que ele confirma (grava ~/.theme_uv): sem fila.
+      before=$(stat -c %.9Y "$UV" 2>/dev/null)
+      theme preview "$n" --live
+      if [ -n "$before" ]; then
+        for _ in $(seq 1 200); do [ "$(stat -c %.9Y "$UV" 2>/dev/null)" != "$before" ] && break; sleep 0.005; done
+      fi
+    done
+    flock -u 9
+    n=$(cat "$PICK_TOK" 2>/dev/null)                            # chegou item novo depois da última checagem?
+    [ -n "$n" ] && [ "$n" != "$(cat "$PICK_TOK.done" 2>/dev/null)" ] && worker
+  }
+  worker
+  exit 0
+fi
+
+orig=$(theme current)
+export PICK_TOK=$(mktemp)
+echo all > "$PICK_TOK.mode"
+list=$(gen_list)
+pos=$(grep -n ' \*  ' <<<"$list" | head -1 | cut -d: -f1)
+trap 'rm -f "$PICK_TOK" "$PICK_TOK.lock" "$PICK_TOK.done" "$PICK_TOK.mode"' EXIT
+self=$(readlink -f "$0")
+# prévia só ao NAVEGAR (setas etc.), nunca ao digitar no filtro: cada letra muda o item em foco, e disparar
+# prévia a cada letra fazia o WezTerm trocar de tema enquanto você digita (fila de overrides = lag).
+binds=()
+for pair in up:up down:down ctrl-p:up ctrl-n:down ctrl-k:up ctrl-j:down \
+            page-up:page-up page-down:page-down ctrl-u:half-page-up ctrl-d:half-page-down; do
+  binds+=(--bind "${pair%%:*}:${pair#*:}+execute-silent($self --preview {} &)")
+done
+
+sel=$(fzf --ansi --prompt='tema> ' --reverse --no-sort --height=100% --border=none --header='ctrl-f ♥ favorita · ctrl-o só favoritos · Enter aplica · Esc cancela' --track --id-nth=2 \
+  --color='bg:-1,fg:-1,bg+:-1,fg+:-1:bold,hl:-1:underline,hl+:-1:underline,prompt:-1:bold,pointer:-1:bold,marker:-1,info:-1,spinner:-1,header:-1:dim,border:-1,gutter:-1' \
+  --bind "load:pos(${pos:-1})+unbind(load)" --bind 'change:first' \
+  --bind "ctrl-f:execute-silent($self --toggle {})+reload($self --list)" \
+  --bind "ctrl-o:transform($self --mode)+reload($self --list)" \
+  "${binds[@]}" <<<"$list")
+rc=$?
+
+# --preview roda em segundo plano: descarta o que estiver pendente e espera o worker terminar antes de decidir
+: > "$PICK_TOK"
+name=$(name_of <<<"$sel")
+if [ $rc -eq 0 ] && [ -n "$name" ] && [ "$name" != "$orig" ]; then
+  flock "$PICK_TOK.lock" theme set "$name" >/dev/null 2>&1
+else
+  flock "$PICK_TOK.lock" theme preview "$orig" --wezterm >/dev/null 2>&1   # cancelou (ou escolheu o mesmo): volta ao original
+fi

@@ -1,0 +1,64 @@
+# Mono Lime — Verde-limão sobre preto — monocromático em lima
+name  = "mono-lime"
+label = "Mono Lime"
+kind  = "dark"
+
+[colors]
+bg      = "#0a0d02"
+bg_alt  = "#121707"
+bg_deep = "#060801"
+fg      = "#dfff8a"
+dim     = "#637a2f"
+subtle  = "#84a33f"
+delim   = "#aacc5c"
+line    = "#212a0d"
+sel     = "#374a0f"
+sel_fg  = "#f4ffd9"
+accent1 = "#b2ff00"
+accent2 = "#d3ff7d"
+red     = "#ff5555"
+green   = "#b2ff00"
+yellow  = "#f7ff5e"
+blue    = "#70c800"
+magenta = "#b1ff2b"
+cyan    = "#d3ff7d"
+white   = "#ffffff"
+ansi    = ["#121707", "#ff5555", "#b2ff00", "#f7ff5e", "#70c800", "#b1ff2b", "#d3ff7d", "#dfff8a"]
+brights = ["#637a2f", "#ff7a7a", "#d2ff66", "#fbff9a", "#94e033", "#c5ff66", "#e0ffa8", "#f4ffd9"]
+
+[diff]
+add    = "#2b3d02"
+change = "#1e3202"
+delete = "#351b15"
+text   = "#374a0f"
+
+[tabbar]
+bg          = "#060801"
+active_bg   = "#0a0d02"
+active_fg   = "#d3ff7d"
+inactive_bg = "#060801"
+inactive_fg = "#637a2f"
+hover_bg    = "#121707"
+hover_fg    = "#b2ff00"
+
+[mascot]
+body        = "#b2ff00"
+caption     = "#d3ff7d"
+caption_dim = "#637a2f"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#d3ff7d", right = "#d3ff7d", bottom = "#b2ff00", left = "#b2ff00" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

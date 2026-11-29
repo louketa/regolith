@@ -1,0 +1,27 @@
+
+# Layout padrão do Mr Smith (aba MR SMITH; copie para ~/.config/regolith/smith.toml para mudar): dashboard do Claude Code no estilo do mockup (cada painel é um cartão; todos leem os mesmos dados).
+# Os dados vêm de ~/.claude/scripts (statusline + hooks), dentro do tmux; com a conta da empresa e a pessoal abertas
+# ao mesmo tempo os cartões mostram as duas (h/l num cartão escolhe qual sessão os cartões de detalhe descrevem).
+# Grade de 24 colunas: barra do Claude Code no topo e a sala 3D dos agentes ocupando o resto; contexto, relógio e demais
+# informações viram objetos da sala (layout anterior com todos os painéis: docs/mr-smith-classico.toml).
+[[page]]
+name = "mr smith"
+[page.grid]
+columns = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+rows = [6, 0]
+
+[[page.panel]]
+kind = "claude"
+view = "overview"
+top = 0
+left = 0
+width = 24
+title = "Claude Code"
+
+[[page.panel]]
+kind = "claude"
+view = "agent"
+top = 1
+left = 0
+width = 24
+title = "Agent Smith"

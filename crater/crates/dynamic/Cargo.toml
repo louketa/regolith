@@ -1,0 +1,10 @@
+[package]
+name = "dynamic"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+toml = { version = "0.9", features = ["preserve_order"] }

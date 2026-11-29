@@ -1,0 +1,152 @@
+// casca: barra de título, trilho lateral, roteador com transições, conexão com o WSL
+(() => {
+  const { h, icon, $ } = R;
+  const ORDER = ['home', 'wtf', 'smith', 'systems', 'gpu', 'bots', 'daily', 'ssh', 'calc', 'themes', 'settings'];
+  // chaves da tela inicial (settings.toml, as mesmas do TUI) -> rota da GUI
+  const START = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', calc: 'calc' };
+  const view = $('#view');
+  const rail = $('#rail');
+  const pill = $('#railPill');
+  let current = null;
+  let active = null;
+  let token = 0;
+
+  // ---------- barra de título e janela ----------
+  $('#brandMoon').innerHTML = R.moonSvg(24);
+  $('#searchIcon').append(icon('search', 16));
+  const btns = { min: icon('min', 16), max: icon('max', 14), close: icon('close', 16) };
+  for (const b of document.querySelectorAll('[data-win]')) {
+    b.append(btns[b.dataset.win]);
+    b.addEventListener('click', () => R.host(b.dataset.win === 'min' ? 'min' : b.dataset.win === 'max' ? 'max' : 'close'));
+  }
+  R.on('maxstate', (m) => {
+    const b = $('[data-win=max]');
+    b.replaceChildren(icon(m ? 'restore' : 'max', m ? 16 : 14));
+    document.body.classList.toggle('maximized', m);
+  });
+  const tb = $('#titlebar');
+  tb.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, .search-pill')) return;
+    R.host('drag');
+  });
+  tb.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('button, .search-pill')) R.host('max');
+  });
+  for (const d of ['N', 'S', 'E', 'W', 'NE', 'NW', 'SE', 'SW']) {
+    $('#edges').append(h('i', { class: d.toLowerCase(), onmousedown: (e) => { e.preventDefault(); R.host('resize:' + d); } }));
+  }
+
+  // ---------- trilho ----------
+  const items = {};
+  ORDER.forEach((k) => {
+    const v = R.views[k];
+    const b = h('button', { class: 'rail-item', title: `${v.label} (${k === 'settings' ? 'Ctrl+,' : 'Ctrl+' + ((ORDER.indexOf(k) + 1) % 10)})`, onclick: () => R.go(k) }, icon(v.icon, 22), h('span', {}, v.label));
+    items[k] = b;
+    if (k === 'settings') rail.append(h('i', { class: 'rail-spacer' }));
+    rail.append(b);
+  });
+  // telas opcionais: Bots só existe com bots configurados (settings.bots, calculado pelo regolith-api)
+  R.onSettings = () => {
+    const off = R.settings.bots === false;
+    if (items.bots) items.bots.style.display = off ? 'none' : '';
+    if (off && current === 'bots') R.go('home');
+  };
+  R.onSettings();
+
+  function movePill() {
+    const b = items[current];
+    if (!b) return;
+    pill.style.opacity = 1;
+    pill.style.transform = `translateY(${b.offsetTop}px)`;
+  }
+
+  // ---------- roteador ----------
+  R.go = (name) => {
+    if (name === current || !R.views[name]) return;
+    const my = ++token;
+    current = name;
+    Object.entries(items).forEach(([k, b]) => b.classList.toggle('active', k === name));
+    movePill();
+    try { localStorage.setItem('regolith.view', name); } catch (e) {}
+    const swap = () => {
+      if (my !== token) return;
+      if (active && active.destroy) active.destroy();
+      view.classList.remove('leaving');
+      view.scrollTop = 0;
+      active = R.views[name].render();
+      view.replaceChildren(active.el);
+      view.classList.remove('entering');
+      void view.offsetWidth; // reinicia a animação
+      view.classList.add('entering');
+    };
+    if (active) {
+      view.classList.add('leaving');
+      setTimeout(swap, 140);
+    } else swap();
+  };
+
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === ',') {
+      e.preventDefault();
+      R.go('settings');
+    } else if (e.ctrlKey && /^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      R.go(ORDER[e.key === '0' ? 9 : +e.key - 1]);
+    }
+  });
+  addEventListener('resize', movePill);
+
+  // ---------- conexão ----------
+  const conn = $('#conn');
+  const down = $('#down');
+  $('#downIco').append(icon('alert', 30));
+  let retry = 0;
+  async function connect() {
+    try {
+      const hello = await R.rpc('hello', {}, 8000);
+      conn.className = 'conn on';
+      conn.querySelector('span').textContent = `WSL · ${hello.host}`;
+      down.classList.remove('on');
+      clearTimeout(retry);
+      R.resubscribe();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  R.on('down', (why) => {
+    conn.className = 'conn off';
+    conn.querySelector('span').textContent = 'WSL offline';
+    $('#downMsg').textContent = why ? why : 'O regolith-api parou. Confira se ele está em ~/.local/bin no WSL.';
+    down.classList.add('on');
+    clearTimeout(retry);
+    retry = setTimeout(manualRetry, 7000);
+  });
+  async function manualRetry() {
+    R.host('restart');
+    await new Promise((r) => setTimeout(r, 1400));
+    if (!(await connect())) retry = setTimeout(manualRetry, 7000);
+    else R.loadThemes().catch(() => {});
+  }
+  $('#downRetry').addEventListener('click', manualRetry);
+
+  // ---------- boot ----------
+  R.palette.init();
+  (async () => {
+    // a tela inicial é a do settings.toml (guardada em cache para abrir certo antes de o backend responder)
+    let start = START[R.settings.inicio] || 'home';
+    // #tela[/seção][?mode=list|info]: atalhos de linha de comando (`regolith-gui.exe gpu/qwen`)
+    const [route, query] = location.hash.slice(1).split('?');
+    const [viewName, section] = route.split('/');
+    if (R.views[viewName]) start = viewName;
+    if (section) R.initialSection = section;
+    const m = /mode=(list|info)/.exec(query || '');
+    if (m) R.mode.set(m[1]);
+    R.go(R.views[start] ? start : 'home');
+    // o WSL pode demorar a subir (principalmente depois do Modo Jogo): tenta algumas vezes antes de reclamar
+    for (let i = 0; i < 6 && !(await connect()); i++) await new Promise((r) => setTimeout(r, 1200));
+    R.loadThemes().catch(() => {});
+    R.host('host');
+    R.rpc('settings').then((d) => R.applySettings(d.values)).catch(() => {});
+  })();
+})();

@@ -1,0 +1,12 @@
+//! `regolith-core`: a parte do regolith que não desenha. O TUI (`hub`) e a GUI (`regolith-api`) leem os mesmos
+//! módulos; cada front-end só traduz o resultado para a sua tela.
+
+pub mod agents_src;
+pub mod bots_tab;
+pub mod calc_src;
+pub mod daily_src;
+pub mod home_cfg;
+pub mod home_src;
+pub mod inspect;
+pub mod settings;
+pub mod ssh_tab;

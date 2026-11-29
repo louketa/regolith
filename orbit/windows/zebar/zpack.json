@@ -1,0 +1,533 @@
+{
+  "$schema": "https://github.com/glzr-io/zebar/raw/v3.0.0/resources/zpack-schema.json",
+  "name": "regolith",
+  "version": "0.0.1",
+  "description": "Sidebar lateral do regolith (cores geradas pelo `theme set`).",
+  "tags": [
+    "sidebar"
+  ],
+  "previewImages": [],
+  "repositoryUrl": "",
+  "widgets": [
+    {
+      "name": "sidebar",
+      "htmlPath": "./sidebar.html",
+      "zOrder": "normal",
+      "shownInTaskbar": false,
+      "focused": false,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\(New-Object -ComObject WScript\\.Shell\\)\\.SendKeys\\('\\^\\{ESC\\}'\\)$"
+          },
+          {
+            "program": "C:\\Users\\USUARIO\\AppData\\Roaming\\Spotify\\Spotify.exe",
+            "argsRegex": "^--remote-debugging-port=9222 --remote-allow-origins=http://127\\.0\\.0\\.1:9222$"
+          },
+          {
+            "program": "C:\\Users\\USUARIO\\.config\\regolith\\deskctl.exe",
+            "argsRegex": "^(-To [0-9]+|-New)$"
+          },
+          {
+            "program": "C:\\Users\\USUARIO\\.config\\regolith\\taskd.exe",
+            "argsRegex": "^(-(Focus|Close|Min) [0-9]+|-Preview [0-9]+ [0-9]+( [0-9]+)+|-Hide)$"
+          },
+          {
+            "program": "C:\\Users\\USUARIO\\AppData\\Local\\regolith-gui\\regolith-gui.exe",
+            "argsRegex": "^.*$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_left",
+          "offsetX": "0px",
+          "offsetY": "0px",
+          "width": "40px",
+          "height": "100%",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": true,
+            "edge": "left",
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-term",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_left",
+          "offsetX": "44px",
+          "offsetY": "8px",
+          "width": "190px",
+          "height": "150px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-cpu",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "bottom_left",
+          "offsetX": "44px",
+          "offsetY": "-152px",
+          "width": "250px",
+          "height": "190px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-gpu",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "bottom_left",
+          "offsetX": "44px",
+          "offsetY": "-85px",
+          "width": "250px",
+          "height": "230px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-mem",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "bottom_left",
+          "offsetX": "44px",
+          "offsetY": "-58px",
+          "width": "250px",
+          "height": "190px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-vol",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "bottom_left",
+          "offsetX": "44px",
+          "offsetY": "-8px",
+          "width": "290px",
+          "height": "372px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-cal",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "bottom_left",
+          "offsetX": "44px",
+          "offsetY": "-8px",
+          "width": "262px",
+          "height": "312px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    },
+    {
+      "name": "popup-tray",
+      "htmlPath": "./popup.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": [
+        "*.html",
+        "*.css",
+        "*.json",
+        "*.js"
+      ],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          {
+            "program": "C:\\Windows\\System32\\taskmgr.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Windows\\System32\\resmon.exe",
+            "argsRegex": ".*"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm-gui.exe",
+            "argsRegex": "^start$"
+          },
+          {
+            "program": "C:\\Program Files\\WezTerm\\wezterm.exe",
+            "argsRegex": "^cli spawn( --new-window)?$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -Command \\$p=Get-Process wezterm-gui .*$"
+          },
+          {
+            "program": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "argsRegex": "^-NoProfile -WindowStyle Hidden -File C:\\\\Users\\\\USUARIO\\\\\\.config\\\\regolith\\\\set-audio-device\\.ps1 -Id .+$"
+          }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_left",
+          "offsetX": "44px",
+          "offsetY": "60px",
+          "width": "260px",
+          "height": "190px",
+          "monitorSelection": {
+            "type": "primary"
+          },
+          "dockToEdge": {
+            "enabled": false,
+            "edge": null,
+            "windowMargin": "0px"
+          }
+        }
+      ]
+    }
+  ]
+}

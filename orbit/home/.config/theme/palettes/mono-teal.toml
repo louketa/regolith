@@ -1,0 +1,64 @@
+# Mono Teal — Verde-água sobre preto — monocromático em teal
+name  = "mono-teal"
+label = "Mono Teal"
+kind  = "dark"
+
+[colors]
+bg      = "#020d0a"
+bg_alt  = "#071713"
+bg_deep = "#010806"
+fg      = "#8dfcdd"
+dim     = "#317867"
+subtle  = "#42a08a"
+delim   = "#5fc9af"
+line    = "#0e2922"
+sel     = "#10493c"
+sel_fg  = "#dafef4"
+accent1 = "#06f9bc"
+accent2 = "#80fce2"
+red     = "#ff5555"
+green   = "#06f9bc"
+yellow  = "#62fbae"
+blue    = "#05c3ae"
+magenta = "#30fad5"
+cyan    = "#80fce2"
+white   = "#ffffff"
+ansi    = ["#071713", "#ff5555", "#06f9bc", "#62fbae", "#05c3ae", "#30fad5", "#80fce2", "#8dfcdd"]
+brights = ["#317867", "#ff7a7a", "#6afbd6", "#9dfccb", "#37dcca", "#6afbe2", "#aafdec", "#dafef4"]
+
+[diff]
+add    = "#033c2e"
+change = "#03312b"
+delete = "#351b15"
+text   = "#10493c"
+
+[tabbar]
+bg          = "#010806"
+active_bg   = "#020d0a"
+active_fg   = "#80fce2"
+inactive_bg = "#010806"
+inactive_fg = "#317867"
+hover_bg    = "#071713"
+hover_fg    = "#06f9bc"
+
+[mascot]
+body        = "#06f9bc"
+caption     = "#80fce2"
+caption_dim = "#317867"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#80fce2", right = "#80fce2", bottom = "#06f9bc", left = "#06f9bc" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

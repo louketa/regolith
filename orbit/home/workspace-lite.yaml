@@ -1,0 +1,29 @@
+session_name: workspace
+windows:
+- window_name: Panel
+  start_directory: '~'
+  layout: 64bc,140x32,0,0[140x16,0,0,18,140x15,0,17{69x15,0,17,19,70x15,70,17,35}]
+  options:
+    automatic-rename: false
+  panes:
+  - shell_command: []
+  - shell_command: htop
+  - shell_command: []
+- window_name: claude
+  start_directory: '~'
+  options:
+    automatic-rename: false
+  panes:
+  - shell_command: claude
+- window_name: nvim
+  start_directory: '~'
+  options:
+    automatic-rename: false
+  panes:
+  - shell_command: nvim
+- window_name: hub
+  start_directory: '~'
+  options:
+    automatic-rename: false
+  panes:
+  - shell_command: hub

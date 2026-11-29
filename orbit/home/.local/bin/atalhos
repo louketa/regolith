@@ -1,0 +1,48 @@
+#!/bin/sh
+# atalhos: cola de atalhos (Claude Code, tmux, WezTerm). Dentro do tmux abre num pop-up; fora, imprime e espera uma tecla.
+# Versionado pelo regolith (EXTRA em scripts/backup.sh); edite o texto aqui embaixo e rode `hub-sync push`.
+# Uso: atalhos
+if [ -n "$TMUX" ] && [ "$1" != --inline ]; then
+    exec tmux display-popup -E -w 80% -h 90% -T ' atalhos ' "$0 --inline"
+fi
+
+b=$(printf '\033[1;36m'); d=$(printf '\033[2m'); r=$(printf '\033[0m')
+h() { printf '\n%s%s%s\n' "$b" "$1" "$r"; }
+k() { printf '  %-18s %s\n' "$1" "$2"; }
+
+h "CLAUDE CODE: editar o input"
+k "Ctrl+Backspace" "apaga palavra anterior (WezTerm manda Ctrl+W)"
+k "Ctrl+W" "apaga palavra anterior"
+k "Alt+D" "apaga palavra a frente"
+k "Ctrl+U / Ctrl+K" "apaga ate o comeco / ate o fim da linha"
+k "Ctrl+A / Ctrl+E" "vai pro comeco / fim da linha"
+k "Alt+B / Alt+F" "move uma palavra pra tras / frente"
+k "Ctrl+_" "desfaz"
+k "Ctrl+L" "limpa o input"
+k "Ctrl+J" "nova linha (Enter envia)"
+
+h "CLAUDE CODE: sessao"
+k "Esc Esc" "volta mensagens (rewind)"
+k "Shift+Tab" "troca modo (aceitar edicoes / plano)"
+k "Ctrl+R" "busca no historico"
+k "Ctrl+G" "edita o prompt no editor externo"
+k "Ctrl+S" "guarda o rascunho (stash)"
+k "Ctrl+V" "cola imagem"
+k "Ctrl+O / Ctrl+T" "transcricao / lista de tarefas"
+k "Ctrl+B" "manda tarefa pro background"
+
+h "TMUX (prefixo = Ctrl+Space)"
+k "prefixo h / H" "abre o hub (H = abre outro novo)"
+k "prefixo \" / %" "divide horizontal / vertical"
+k "prefixo T" "troca o tema"
+
+h "WEZTERM"
+k "Ctrl+Shift+T" "nova aba (tmux)"
+k "Ctrl+Alt+D" "destaca a aba pra uma janela"
+k "Ctrl+Alt+R" "renomeia a aba"
+k "Ctrl+Alt+G" "troca o tema"
+k "Ctrl+Alt+B" "estilo do fundo"
+
+printf '\n%squalquer tecla fecha%s ' "$d" "$r"
+[ -t 0 ] && { stty -icanon -echo min 1 time 0 2>/dev/null; dd bs=1 count=1 >/dev/null 2>&1; stty sane 2>/dev/null; }
+printf '\n'

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1633"/>
+      <stop offset=".55" stop-color="#0f1226"/>
+      <stop offset="1" stop-color="#0a1a22"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="22%" cy="18%" r="60%">
+      <stop offset="0" stop-color="#ff4fa3" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff4fa3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="85%" cy="90%" r="55%">
+      <stop offset="0" stop-color="#3be8d0" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#3be8d0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="34%" cy="28%" r="85%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#cfd3ee"/>
+      <stop offset="1" stop-color="#d78bc0"/>
+    </radialGradient>
+    <radialGradient id="crater" cx="35%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#7d7aa6" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#3a3465" stop-opacity=".75"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <clipPath id="sq"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <rect width="512" height="512" fill="url(#glow1)"/>
+    <rect width="512" height="512" fill="url(#glow2)"/>
+    <g fill="#fff" fill-opacity=".7"><circle cx="84" cy="96" r="3"/><circle cx="430" cy="70" r="2.4"/><circle cx="62" cy="330" r="2"/><circle cx="452" cy="300" r="3"/><circle cx="360" cy="450" r="2"/><circle cx="150" cy="446" r="2.6"/></g>
+    <!-- órbita (parte de trás) -->
+    <g transform="rotate(-24 256 262)">
+      <path d="M 36 262 A 220 70 0 0 1 476 262" fill="none" stroke="#3be8d0" stroke-width="7" stroke-opacity=".35" stroke-linecap="round"/>
+    </g>
+    <!-- lua -->
+    <circle cx="256" cy="262" r="140" fill="#ff4fa3" fill-opacity=".35" filter="url(#soft)"/>
+    <circle cx="256" cy="262" r="136" fill="url(#moon)"/>
+    <g fill="url(#crater)">
+      <circle cx="205" cy="222" r="34"/><circle cx="302" cy="304" r="44"/><circle cx="292" cy="196" r="20"/>
+      <circle cx="200" cy="318" r="23"/><circle cx="338" cy="236" r="14"/><circle cx="250" cy="372" r="12"/>
+    </g>
+    <g fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="3">
+      <circle cx="205" cy="222" r="34" stroke-dasharray="60 160"/><circle cx="302" cy="304" r="44" stroke-dasharray="80 200"/>
+    </g>
+    <!-- órbita (parte da frente) + satélite -->
+    <g transform="rotate(-24 256 262)">
+      <path d="M 36 262 A 220 70 0 0 0 476 262" fill="none" stroke="#3be8d0" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="404" cy="311" r="30" fill="#3be8d0" fill-opacity=".45" filter="url(#soft)"/>
+      <circle cx="404" cy="311" r="17" fill="#3be8d0"/>
+      <circle cx="398" cy="305" r="6" fill="#ffffff" fill-opacity=".85"/>
+    </g>
+    <rect width="512" height="512" rx="112" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="3"/>
+  </g>
+</svg>

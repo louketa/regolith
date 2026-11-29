@@ -1,0 +1,17 @@
+# yt-dlp: padrões do regolith (o item `v` do Início abre o yt-dlp com isto).
+# Qualidade: até 1080p, preferindo H.264 + AAC (abre em qualquer editor, no Remotion e no Instagram).
+-S res:1080,vcodec:h264,acodec:aac
+--merge-output-format mp4
+
+# Pasta e nome dos arquivos
+-P ~/Videos/yt-dlp
+-o "%(title).150B [%(id)s].%(ext)s"
+
+# Um link de vídeo dentro de playlist baixa só o vídeo
+--no-playlist
+--embed-metadata
+--no-mtime
+--retries 5
+
+# YouTube precisa de um runtime JS para extrair os formatos (node já vem em core.txt)
+--js-runtimes node

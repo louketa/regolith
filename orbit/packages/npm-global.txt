@@ -1,0 +1,5 @@
+gitmoji-cli
+node-gyp
+nopt
+npm
+semver

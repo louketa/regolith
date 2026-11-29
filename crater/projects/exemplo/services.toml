@@ -1,0 +1,11 @@
+# Projeto de exemplo. Cada pasta em ~/.config/regolith/projects/<nome>/services.toml vira uma seção da aba Sistemas
+# (`hub --project <nome>` abre só ele). Pasta terminada em `-prod` vai para a sub-aba Produção.
+# Seus projetos de verdade podem morar fora do repo: veja "Configuração privada" no README.
+
+[api]
+name = "Exemplo — API"
+description = "Servidor HTTP simples na porta 8000."
+url = "http://localhost:8000"
+ports = [8000]
+cwd = "~"
+start = "exec python3 -m http.server 8000"

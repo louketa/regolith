@@ -1,0 +1,64 @@
+# Mono Azure — Azul céu sobre preto — monocromático em azul
+name  = "mono-azure"
+label = "Mono Azure"
+kind  = "dark"
+
+[colors]
+bg      = "#02070d"
+bg_alt  = "#070e17"
+bg_deep = "#010408"
+fg      = "#8ac4ff"
+dim     = "#2f517a"
+subtle  = "#3f6da3"
+delim   = "#5c90cc"
+line    = "#0d1b2a"
+sel     = "#0f294a"
+sel_fg  = "#d9ebff"
+accent1 = "#1a84ff"
+accent2 = "#7db5ff"
+red     = "#ff5555"
+green   = "#1a84ff"
+yellow  = "#5ed1ff"
+blue    = "#0042c8"
+magenta = "#3586ff"
+cyan    = "#7db5ff"
+white   = "#ffffff"
+ansi    = ["#070e17", "#ff5555", "#1a84ff", "#5ed1ff", "#0042c8", "#3586ff", "#7db5ff", "#8ac4ff"]
+brights = ["#2f517a", "#ff7a7a", "#66aeff", "#9ae3ff", "#5685e5", "#66a1ff", "#a8ccff", "#d9ebff"]
+
+[diff]
+add    = "#021d3d"
+change = "#021332"
+delete = "#351b15"
+text   = "#0f294a"
+
+[tabbar]
+bg          = "#010408"
+active_bg   = "#02070d"
+active_fg   = "#7db5ff"
+inactive_bg = "#010408"
+inactive_fg = "#2f517a"
+hover_bg    = "#070e17"
+hover_fg    = "#1a84ff"
+
+[mascot]
+body        = "#1a84ff"
+caption     = "#7db5ff"
+caption_dim = "#2f517a"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#7db5ff", right = "#7db5ff", bottom = "#1a84ff", left = "#1a84ff" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

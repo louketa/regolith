@@ -1,0 +1,64 @@
+# Matrix Coral — Vermelho claro (coral) sobre preto — o Matrix em salmão
+name  = "matrix-coral"
+label = "Matrix Coral"
+kind  = "dark"
+
+[colors]
+bg      = "#110504"
+bg_alt  = "#1b0c0a"
+bg_deep = "#0b0302"
+fg      = "#f9bdb8"
+dim     = "#8d4840"
+subtle  = "#b46359"
+delim   = "#d08c85"
+line    = "#321613"
+sel     = "#5b2119"
+sel_fg  = "#fde9e7"
+accent1 = "#f37e71"
+accent2 = "#f9bbb1"
+red     = "#ff5555"
+green   = "#f37e71"
+yellow  = "#f8abb6"
+blue    = "#ee5c2f"
+magenta = "#f59986"
+cyan    = "#f9bbb1"
+white   = "#ffffff"
+ansi    = ["#1b0c0a", "#ff5555", "#f37e71", "#f8abb6", "#ee5c2f", "#f59986", "#f9bbb1", "#f9bdb8"]
+brights = ["#8d4840", "#ff7a7a", "#f8aca4", "#fbcad2", "#e09178", "#f8b4a5", "#fbd1ca", "#fde9e7"]
+
+[diff]
+add    = "#4f1009"
+change = "#3f1408"
+delete = "#351b15"
+text   = "#5b2119"
+
+[tabbar]
+bg          = "#0b0302"
+active_bg   = "#110504"
+active_fg   = "#f9bbb1"
+inactive_bg = "#0b0302"
+inactive_fg = "#8d4840"
+hover_bg    = "#1b0c0a"
+hover_fg    = "#f37e71"
+
+[mascot]
+body        = "#f37e71"
+caption     = "#f9bbb1"
+caption_dim = "#8d4840"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#f9bbb1", right = "#f9bbb1", bottom = "#f37e71", left = "#f37e71" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

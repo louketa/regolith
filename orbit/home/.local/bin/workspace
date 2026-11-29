@@ -1,0 +1,34 @@
+#!/bin/sh
+# Sobe (ou anexa) a sessão tmux do workspace, em tmux puro.
+S=${1:-workspace}
+YAML=~/.tmuxp/workspace.yaml
+if ! tmux has-session -t "$S" 2>/dev/null && [ "$S" = workspace ] && [ -r "$YAML" ] && command -v tmuxp >/dev/null; then
+    # Layout congelado com `tmuxp freeze`: edite ~/.tmuxp/workspace.yaml pra mudar
+    tmuxp load -d "$YAML" >/dev/null 2>&1
+fi
+if ! tmux has-session -t "$S" 2>/dev/null; then
+    CODE=${WORKSPACE_CODE:-$HOME}; [ -d "$CODE" ] || CODE=$HOME   # WORKSPACE_CODE vem do ~/.zshrc.local
+    tmux new-session -d -s "$S" -n Panel -c ~
+    tmux set-option -t "$S" -w automatic-rename off
+    tmux split-window -v -t "$S:Panel" -c ~
+    tmux send-keys -t "$S:Panel" htop Enter
+    tmux split-window -h -t "$S:Panel" -c ~
+    tmux select-pane -t "$S:Panel.{top}"
+    tmux new-window -t "$S" -n claude -c ~
+    tmux set-option -t "$S:claude" automatic-rename off
+    tmux send-keys -t "$S:claude" claude Enter
+    tmux new-window -t "$S" -n nvim -c "$CODE"
+    tmux set-option -t "$S:nvim" automatic-rename off
+    tmux send-keys -t "$S:nvim" nvim Enter
+    tmux new-window -t "$S" -n hub -c ~
+    tmux set-option -t "$S:hub" automatic-rename off
+    tmux send-keys -t "$S:hub" hub Enter
+    tmux select-window -t "$S:Panel"
+fi
+[ -n "$2" ] && exit 0
+# Sessão já anexada em outro terminal: este terminal ganha uma sessão nova e vazia, independente.
+# (Sessão agrupada compartilha as janelas: fechar uma janela num terminal fechava no outro e os índices divergiam.)
+if [ "$(tmux display-message -p -t "$S" '#{session_attached}' 2>/dev/null)" -gt 0 ] 2>/dev/null; then
+    exec tmux new-session
+fi
+exec tmux attach -t "$S"

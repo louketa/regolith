@@ -1,0 +1,6 @@
+# Só fora do WSL (no WSL o WezTerm e a fonte Nerd ficam no Windows). Instalado por scripts/deps.sh
+wezterm
+wl-clipboard
+xclip
+xdg-utils
+ttf-jetbrains-mono-nerd

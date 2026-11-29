@@ -1,0 +1,64 @@
+# Matrix Indigo — Azul anil sobre preto — o Matrix em índigo
+name  = "matrix-indigo"
+label = "Matrix Indigo"
+kind  = "dark"
+
+[colors]
+bg      = "#050517"
+bg_alt  = "#0c0c21"
+bg_deep = "#03030f"
+fg      = "#b9bdfb"
+dim     = "#44469e"
+subtle  = "#6163bb"
+delim   = "#898bd5"
+line    = "#16173c"
+sel     = "#1e1f77"
+sel_fg  = "#e8e9fe"
+accent1 = "#7377f8"
+accent2 = "#b4b4fb"
+red     = "#ff5555"
+green   = "#7377f8"
+yellow  = "#a8bffa"
+blue    = "#5340f5"
+magenta = "#8d89f9"
+cyan    = "#b4b4fb"
+white   = "#ffffff"
+ansi    = ["#0c0c21", "#ff5555", "#7377f8", "#a8bffa", "#5340f5", "#8d89f9", "#b4b4fb", "#b9bdfb"]
+brights = ["#44469e", "#ff7a7a", "#a6a9fa", "#c8d7fc", "#8a7fe5", "#aca8fa", "#cdccfc", "#e8e9fe"]
+
+[diff]
+add    = "#0a0d71"
+change = "#10095f"
+delete = "#351b15"
+text   = "#1e1f77"
+
+[tabbar]
+bg          = "#03030f"
+active_bg   = "#050517"
+active_fg   = "#b4b4fb"
+inactive_bg = "#03030f"
+inactive_fg = "#44469e"
+hover_bg    = "#0c0c21"
+hover_fg    = "#7377f8"
+
+[mascot]
+body        = "#7377f8"
+caption     = "#b4b4fb"
+caption_dim = "#44469e"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#b4b4fb", right = "#b4b4fb", bottom = "#7377f8", left = "#7377f8" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

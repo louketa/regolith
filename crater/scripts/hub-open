@@ -1,0 +1,19 @@
+#!/bin/sh
+# Instalação: install -m755 scripts/hub-open ~/.local/bin/hub-open e, no tmux.conf:
+#   bind h run-shell "~/.local/bin/hub-open '#{client_name}' '#{session_id}'"
+#   bind H run-shell "~/.local/bin/hub-open '#{client_name}' '#{session_id}' new"
+# (não use `if-shell ... '#W'`: o tmux expande `#W` antes de rodar o shell e o teste nunca acha a janela)
+# prefix+h: vai para o crater que já está aberto NESTA sessão (cada aba/sessão tem o seu) ou abre um numa janela
+# nova dela. prefix+H: sempre abre um hub novo, mesmo que já exista um. "Aberto" = algum pane da sessão cujo
+# processo é o `hub` (não vale só o nome da janela: depois de um `q` ela fica com o shell).
+# Uso: hub-open [client] [session_id] [new]
+session=$2
+if [ "$3" != new ]; then
+    window=$(tmux list-panes -s ${session:+-t "$session"} -F '#{window_id}	#{pane_current_command}	#{@hub_mini}' 2>/dev/null |
+        awk -F'\t' '$2=="hub" && $3!="1" { print $1; exit }')
+    if [ -n "$window" ]; then
+        tmux select-window -t "$window"
+        exit 0
+    fi
+fi
+tmux new-window ${session:+-t "$session:"} -n hub "$HOME/.local/bin/hub"

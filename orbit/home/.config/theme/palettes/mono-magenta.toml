@@ -1,0 +1,64 @@
+# Mono Magenta — Magenta sobre preto — monocromático em magenta
+name  = "mono-magenta"
+label = "Mono Magenta"
+kind  = "dark"
+
+[colors]
+bg      = "#0d020b"
+bg_alt  = "#170715"
+bg_deep = "#080107"
+fg      = "#ff8af3"
+dim     = "#7a2f6f"
+subtle  = "#a33f95"
+delim   = "#cc5cbd"
+line    = "#2a0d26"
+sel     = "#4a0f41"
+sel_fg  = "#ffd9fb"
+accent1 = "#ff00dd"
+accent2 = "#ff7de9"
+red     = "#ff5555"
+green   = "#ff00dd"
+yellow  = "#ec5eff"
+blue    = "#c80092"
+magenta = "#ff2bd4"
+cyan    = "#ff7de9"
+white   = "#ffffff"
+ansi    = ["#170715", "#ff5555", "#ff00dd", "#ec5eff", "#c80092", "#ff2bd4", "#ff7de9", "#ff8af3"]
+brights = ["#7a2f6f", "#ff7a7a", "#ff66eb", "#f29aff", "#e349b9", "#ff66de", "#ffa8ef", "#ffd9fb"]
+
+[diff]
+add    = "#3d0235"
+change = "#320226"
+delete = "#351b15"
+text   = "#4a0f41"
+
+[tabbar]
+bg          = "#080107"
+active_bg   = "#0d020b"
+active_fg   = "#ff7de9"
+inactive_bg = "#080107"
+inactive_fg = "#7a2f6f"
+hover_bg    = "#170715"
+hover_fg    = "#ff00dd"
+
+[mascot]
+body        = "#ff00dd"
+caption     = "#ff7de9"
+caption_dim = "#7a2f6f"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#ff7de9", right = "#ff7de9", bottom = "#ff00dd", left = "#ff00dd" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

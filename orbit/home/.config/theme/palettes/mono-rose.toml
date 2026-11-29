@@ -1,0 +1,64 @@
+# Mono Rose — Rosa sobre preto — monocromático em rosa
+name  = "mono-rose"
+label = "Mono Rose"
+kind  = "dark"
+
+[colors]
+bg      = "#0c0305"
+bg_alt  = "#16080c"
+bg_deep = "#080103"
+fg      = "#f990af"
+dim     = "#763344"
+subtle  = "#9e445b"
+delim   = "#c96982"
+line    = "#290e15"
+sel     = "#47121f"
+sel_fg  = "#fddbe5"
+accent1 = "#f54272"
+accent2 = "#f8849e"
+red     = "#ff5555"
+green   = "#f54272"
+yellow  = "#f766b1"
+blue    = "#be0a21"
+magenta = "#f54467"
+cyan    = "#f8849e"
+white   = "#ffffff"
+ansi    = ["#16080c", "#ff5555", "#f54272", "#f766b1", "#be0a21", "#f54467", "#f8849e", "#f990af"]
+brights = ["#763344", "#ff7a7a", "#f76e93", "#fa9fcf", "#de5e6e", "#f76e87", "#fbacbd", "#fddbe5"]
+
+[diff]
+add    = "#3a0513"
+change = "#30040b"
+delete = "#351b15"
+text   = "#47121f"
+
+[tabbar]
+bg          = "#080103"
+active_bg   = "#0c0305"
+active_fg   = "#f8849e"
+inactive_bg = "#080103"
+inactive_fg = "#763344"
+hover_bg    = "#16080c"
+hover_fg    = "#f54272"
+
+[mascot]
+body        = "#f54272"
+caption     = "#f8849e"
+caption_dim = "#763344"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#f8849e", right = "#f8849e", bottom = "#f54272", left = "#f54272" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

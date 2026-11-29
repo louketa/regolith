@@ -1,0 +1,64 @@
+# Mono Orange — Laranja sobre preto — monocromático em laranja
+name  = "mono-orange"
+label = "Mono Orange"
+kind  = "dark"
+
+[colors]
+bg      = "#0d0602"
+bg_alt  = "#170d07"
+bg_deep = "#080401"
+fg      = "#ffb58a"
+dim     = "#7a4e2f"
+subtle  = "#a3683f"
+delim   = "#cc895c"
+line    = "#2a190d"
+sel     = "#4a280f"
+sel_fg  = "#ffe8d9"
+accent1 = "#ff6600"
+accent2 = "#ffb67d"
+red     = "#ff5555"
+green   = "#ff6600"
+yellow  = "#ff765e"
+blue    = "#c86b00"
+magenta = "#ff8e2b"
+cyan    = "#ffb67d"
+white   = "#ffffff"
+ansi    = ["#170d07", "#ff5555", "#ff6600", "#ff765e", "#c86b00", "#ff8e2b", "#ffb67d", "#ffb58a"]
+brights = ["#7a4e2f", "#ff7a7a", "#ffa366", "#ffa89a", "#e09133", "#ffaf66", "#ffcfa8", "#ffe8d9"]
+
+[diff]
+add    = "#3d1a02"
+change = "#321b02"
+delete = "#351b15"
+text   = "#4a280f"
+
+[tabbar]
+bg          = "#080401"
+active_bg   = "#0d0602"
+active_fg   = "#ffb67d"
+inactive_bg = "#080401"
+inactive_fg = "#7a4e2f"
+hover_bg    = "#170d07"
+hover_fg    = "#ff6600"
+
+[mascot]
+body        = "#ff6600"
+caption     = "#ffb67d"
+caption_dim = "#7a4e2f"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#ffb67d", right = "#ffb67d", bottom = "#ff6600", left = "#ff6600" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

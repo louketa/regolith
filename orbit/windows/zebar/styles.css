@@ -1,0 +1,99 @@
+/* layout da sidebar; as cores vêm de theme.css (gerado pelo `theme set`) */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #app { height: 100%; background: transparent; overflow: hidden; }
+body { font-family: "CaskaydiaCove Nerd Font", "CaskaydiaCove NF", "Segoe UI", sans-serif; font-size: 12px; color: var(--fg); user-select: none; }
+
+.panel {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  background: rgba(var(--bg-deep-rgb), 0.92);
+  border-right: 1px solid var(--line);
+}
+
+.top, .bottom { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.bottom { gap: 14px; }
+
+.ws {
+  width: 26px; height: 26px; border-radius: 8px; font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--subtle); font-weight: 600;
+}
+.ws.focused { background: var(--accent1); color: var(--bg-deep); }
+.ws.dim { color: var(--dim); }
+
+.stat { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 10px; }
+.stat i { display: flex; width: 14px; height: 14px; }
+.stat i svg { width: 100%; height: 100%; }
+.stat.cpu i { color: var(--accent1); }
+.stat.mem i { color: var(--magenta); }
+.stat.vol i { color: var(--accent2); }
+.stat.high span { color: var(--red); font-weight: 700; }
+
+.clock { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.clock .hh, .clock .mm { font-size: 14px; font-weight: 700; }
+.clock .mm { color: var(--accent2); }
+.clock .date { margin-top: 4px; font-size: 9px; color: var(--subtle); text-align: center; text-transform: uppercase; }
+
+.stat.gpu i { color: var(--green); }
+.ws, .stat, .clock { cursor: pointer; }
+.stat, .clock { width: 32px; border-radius: 8px; padding: 3px 0; }
+.stat:hover, .clock:hover { background: rgba(var(--bg-deep-rgb), 0.0); background-color: var(--line); }
+
+.btn { width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--line); cursor: pointer; }
+.btn svg { width: 15px; height: 15px; }
+.btn:hover { background: var(--sel); }
+.btn.start { color: var(--accent1); }
+.btn.term { color: var(--accent2); }
+.btn.spotify { color: var(--green); }
+.btn.tray { color: var(--magenta); }
+.btn.regolith { color: var(--accent1); }
+.sep { width: 18px; height: 1px; background: var(--line); margin: 3px 0; }
+.ws.add { color: var(--dim); font-size: 14px; border: 1px dashed var(--line); background: transparent; }
+.ws.add:hover { color: var(--fg); border-color: var(--subtle); }
+
+/* barra de tarefas (janelas abertas) e transferências */
+.mid { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; overflow-y: auto; scrollbar-width: none; }
+.mid::-webkit-scrollbar { display: none; }
+.app { position: relative; flex: none; width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.app .ico { display: block; width: 18px; height: 18px; }
+.app img { display: block; width: 18px; height: 18px; object-fit: contain; }
+/* ícones seguem o tema (versão pré-colorida em .t); a cor original (.o) aparece no hover e no app ativo */
+.app .ico.has-t img.o { display: none; }
+.app:hover .ico.has-t img.o, .app.active .ico.has-t img.o { display: block; }
+.app:hover .ico.has-t img.t, .app.active .ico.has-t img.t { display: none; }
+.app em { font-style: normal; font-weight: 700; color: var(--subtle); }
+.app:hover { background: var(--line); }
+.app.active { background: var(--sel); box-shadow: inset 2px 0 0 var(--accent1); }
+.app.attn { animation: attn 1s ease-in-out infinite; }
+@keyframes attn { 50% { background: var(--accent1); } }
+.app .cnt { position: absolute; right: -1px; bottom: -1px; min-width: 12px; height: 12px; padding: 0 2px; border-radius: 6px; background: var(--accent2); color: var(--bg-deep); font-size: 9px; line-height: 12px; text-align: center; }
+.ops { display: flex; flex-direction: column; gap: 4px; align-items: center; flex: none; }
+.op { width: 34px; display: flex; flex-direction: column; align-items: center; cursor: pointer; border-radius: 8px; padding: 2px 0; }
+.op:hover { background: var(--line); }
+.ringbox { position: relative; width: 28px; height: 28px; }
+.ringbox span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: var(--fg); }
+.ring { width: 100%; height: 100%; }
+.ring .rt { fill: none; stroke: var(--line); stroke-width: 3; }
+.ring .rf { fill: none; stroke: var(--accent2); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset 0.4s; }
+.ring .rf.paused { stroke: var(--yellow); }
+.ring.spin { animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.op .spd { font-size: 8px; color: var(--subtle); line-height: 1.1; white-space: nowrap; }
+.op.paused .spd { color: var(--yellow); }
+
+/* apps fixados (WezTerm, Spotify): aberto = barrinha de destaque, na frente = fundo */
+.btn { position: relative; }
+.btn.running { box-shadow: inset 2px 0 0 var(--accent1); }
+.btn.running.active { background: var(--sel); }
+.btn.attn { animation: attn 1s ease-in-out infinite; }
+
+/* apps fixados: fechados ficam esmaecidos; clique abre, botão direito abre o menu */
+.app.off { opacity: 0.5; }
+.app.off:hover { opacity: 0.9; }
+.app.pinned::after { content: ''; position: absolute; left: 2px; top: 50%; width: 2px; height: 8px; margin-top: -4px; border-radius: 1px; background: var(--dim); }
+.app.pinned.active::after { display: none; }

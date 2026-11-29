@@ -1,0 +1,21 @@
+[package]
+name = "gui-api"
+version = "0.1.0"
+edition = "2024"
+
+# Backend da GUI do regolith (Windows): conversa em JSON por linha no stdin/stdout.
+# Reaproveita os crates do TUI; não depende de nada do binário `hub`.
+[[bin]]
+name = "regolith-api"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.104"
+bot-worker = { path = "../bot-worker" }
+mod-gpu = { path = "../mod-gpu" }
+paths = { path = "../paths" }
+regolith-core = { path = "../core" }
+services = { path = "../services" }
+theme-engine = { path = "../theme" }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+toml = { version = "0.9", features = ["preserve_order"] }

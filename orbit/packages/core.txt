@@ -1,0 +1,29 @@
+# CLI mínimo (nomes do Arch), instalado por scripts/deps.sh (pede permissão antes). Itens de desktop: desktop.txt
+# (pacman-explicit.txt é só referência do PC pessoal.)
+base-devel
+git
+curl
+unzip
+zsh
+tmux
+tmuxp
+neovim
+ripgrep
+fd
+fzf
+eza
+bat
+git-delta
+lazygit
+zoxide
+thefuck
+htop
+btop
+nodejs
+npm
+rustup
+imagemagick
+python-pillow
+python-numpy
+yt-dlp
+ffmpeg

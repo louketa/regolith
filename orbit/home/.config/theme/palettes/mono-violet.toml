@@ -1,0 +1,64 @@
+# Mono Violet — Violeta sobre preto — o Matrix em roxo
+name  = "mono-violet"
+label = "Mono Violet"
+kind  = "dark"
+
+[colors]
+bg      = "#0d0413"
+bg_alt  = "#160b1e"
+bg_deep = "#08020c"
+fg      = "#ddb9fb"
+dim     = "#744296"
+subtle  = "#935db8"
+delim   = "#b387d3"
+line    = "#281436"
+sel     = "#471b65"
+sel_fg  = "#f4e7fd"
+accent1 = "#bf72f6"
+accent2 = "#dfb2fa"
+red     = "#ff5555"
+green   = "#bf72f6"
+yellow  = "#c5aafa"
+blue    = "#bf39f2"
+magenta = "#d088f7"
+cyan    = "#dfb2fa"
+white   = "#ffffff"
+ansi    = ["#160b1e", "#ff5555", "#bf72f6", "#c5aafa", "#bf39f2", "#d088f7", "#dfb2fa", "#ddb9fb"]
+brights = ["#744296", "#ff7a7a", "#d6a5f9", "#dacafc", "#c77ce3", "#dda6f9", "#eacbfc", "#f4e7fd"]
+
+[diff]
+add    = "#39095b"
+change = "#350748"
+delete = "#351b15"
+text   = "#471b65"
+
+[tabbar]
+bg          = "#08020c"
+active_bg   = "#0d0413"
+active_fg   = "#dfb2fa"
+inactive_bg = "#08020c"
+inactive_fg = "#744296"
+hover_bg    = "#160b1e"
+hover_fg    = "#bf72f6"
+
+[mascot]
+body        = "#bf72f6"
+caption     = "#dfb2fa"
+caption_dim = "#744296"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#dfb2fa", right = "#dfb2fa", bottom = "#bf72f6", left = "#bf72f6" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

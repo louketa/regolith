@@ -1,0 +1,179 @@
+#!/bin/sh
+# Painel compacto (`hub mini`) num pane à direita de cada janela do tmux. O tmux.conf do orbit chama `auto`, que
+# o liga quando o tmux sobe (menos com `mini = false` nas Configurações do regolith); `off` vale até o servidor reiniciar. Instalado por `hub-sync` e `restore.sh`.
+# Uso: hub-mini on | off | toggle | auto | restart | sync | focus [pane] | focus-sync [janela] | wtf|open [client] [session_id]
+# Atalhos ligados pelo `on`: prefixo+e entra/sai do painel, prefixo+W abre o WTF.
+# Ajustes: HUB_MINI_WIDTH (colunas do painel, 40) e HUB_MINI_MIN (largura mínima da janela, 130);
+# também como opções do tmux: `tmux set -g @hub_mini_width 50`.
+self="$HOME/.local/bin/hub-mini"
+hub="$HOME/.local/bin/hub"
+# hooks usam um índice próprio para não sobrescrever os que já existirem
+hooks="after-new-window session-created after-select-window client-attached client-session-changed window-resized pane-exited after-kill-pane"
+slot=90
+
+option() {
+    value=$(tmux show-option -gqv "$1")
+    echo "${value:-$2}"
+}
+
+# janela que já é o hub expandido (aberto por prefixo+h ou WTF) fica sem o painel
+is_hub_window() {
+    tmux list-panes -t "$1" -F '#{@hub_mini}|#{pane_current_command}|#{pane_start_command}' |
+        awk -F'|' '$1!="1" && ($2=="hub" || $3 ~ /\.local\/bin\/hub([" ]|$)/) { found=1 } END { exit !found }'
+}
+
+# título na borda de cada pane da janela com painel: o ativo ganha a cor da aba atual e um 👀.
+# A linha divisória fica neutra (a meia cor do tmux com dois panes confunde). Opções só da janela.
+title='#{?pane_active,#[bg=#{?@tab_bg,#{@tab_bg},magenta} fg=black bold] 👀 , #[fg=colour244]○ }#{?@hub_mini,painel,#{pane_current_command}} #[default]'
+window_options="pane-border-status pane-border-format pane-border-indicators pane-active-border-style automatic-rename-format"
+
+dress() {
+    tmux set-option -w -t "$1" pane-border-status top
+    tmux set-option -w -t "$1" pane-border-format "$title"
+    tmux set-option -w -t "$1" pane-border-indicators off
+    tmux set-option -w -t "$1" pane-active-border-style "$(tmux show-option -gwv pane-border-style)"
+    # o foco no painel não pode renomear a aba para "hub"
+    tmux set-option -w -t "$1" automatic-rename-format '#{?@hub_mini,#{window_name},#{pane_current_command}}'
+}
+
+undress() {
+    for name in $window_options; do
+        tmux set-option -wu -t "$1" "$name"
+    done
+}
+
+sync() {
+    width=$(option @hub_mini_width "${HUB_MINI_WIDTH:-40}")
+    min=$(option @hub_mini_min "${HUB_MINI_MIN:-130}")
+    tmux list-windows -a -F '#{window_id} #{window_width} #{window_zoomed_flag}' |
+        while read -r window columns zoomed; do
+            minis=$(tmux list-panes -t "$window" -F '#{?@hub_mini,#{pane_id},}' | grep .)
+            others=$(tmux list-panes -t "$window" -F '#{?@hub_mini,,#{pane_id}}' | grep -c .)
+            if [ -n "$minis" ]; then
+                if [ "$others" = 0 ]; then
+                    tmux kill-window -t "$window"
+                elif [ "$columns" -lt "$min" ]; then
+                    for pane in $minis; do tmux kill-pane -t "$pane"; done
+                    undress "$window"
+                else
+                    dress "$window"
+                fi
+                continue
+            fi
+            [ "$columns" -ge "$min" ] && [ "$zoomed" = 0 ] || continue
+            is_hub_window "$window" && continue
+            # um painel que falha fica aberto com o erro: se fechasse, o hook o recriaria sem parar
+            pane=$(tmux split-window -d -f -h -l "$width" -t "$window" -P -F '#{pane_id}' \
+                "'$hub' mini || { echo 'o painel falhou'; exec sleep 2147483647; }") &&
+                tmux set-option -p -t "$pane" @hub_mini 1 && dress "$window"
+        done
+}
+
+locked() {
+    # vários hooks disparam juntos: sem trava a mesma janela ganharia dois painéis
+    (
+        flock 9
+        "$@"
+    ) 9>"${XDG_RUNTIME_DIR:-/tmp}/hub-mini-$(id -u).lock"
+}
+
+on() {
+    if ! "$hub" --help 2>/dev/null | grep -q '^ *mini '; then
+        echo "hub-mini: este hub não tem o modo mini (rode hub-sync build)" >&2
+        return 1
+    fi
+    tmux set-option -g @hub_mini_on 1
+    for hook in $hooks; do
+        tmux set-hook -g "${hook}[$slot]" "run-shell -b \"'$self' sync\""
+    done
+    tmux set-hook -g "window-pane-changed[$slot]" "run-shell -b \"'$self' focus-sync '#{window_id}'\""
+    tmux bind-key W run-shell "'$self' wtf '#{client_name}' '#{session_id}'"
+    tmux bind-key e run-shell "'$self' focus '#{pane_id}'"
+    # o painel precisa saber quando ganha o foco
+    tmux set-option -g focus-events on
+    locked sync
+}
+
+enabled() {
+    [ "$(option @hub_mini_on '')" = 1 ]
+}
+
+# desligado de propósito (0) é diferente de nunca ligado: recarregar o tmux.conf não pode religar
+disabled() {
+    [ "$(option @hub_mini_on '')" = 0 ]
+}
+
+# desligado nas Configurações do regolith (`mini = false` no settings.toml): o tmux não o liga ao subir
+config_off() {
+    grep -qsx 'mini = false' "$HOME/.config/regolith/settings.toml"
+}
+
+off() {
+    tmux set-option -g @hub_mini_on 0
+    for hook in $hooks; do
+        tmux set-hook -gu "${hook}[$slot]"
+    done
+    tmux set-hook -gu "window-pane-changed[$slot]"
+    tmux unbind-key W
+    tmux unbind-key e
+    for pane in $(tmux list-panes -a -F '#{?@hub_mini,#{pane_id},}'); do
+        tmux kill-pane -t "$pane"
+    done
+    for window in $(tmux list-windows -a -F '#{window_id}'); do
+        if [ "$(tmux show-option -wqv -t "$window" pane-border-status)" = top ]; then undress "$window"; fi
+    done
+}
+
+# O tmux só avisa um pane que ganhou ou perdeu o foco (\e[I / \e[O) quando o terminal disse que está focado,
+# e pelo ConPTY do WSL esse aviso do WezTerm se perde: o painel ficava sem cursor, parecendo congelado.
+# O hook de troca de pane repete o aviso para os painéis da janela (pane em modo cópia fica de fora).
+focus_sync() {
+    tmux list-panes -t "$1" -F '#{?@hub_mini,1,0} #{pane_id} #{pane_active} #{pane_in_mode}' |
+        while read -r mini pane active mode; do
+            [ "$mini" = 1 ] && [ "$mode" = 0 ] || continue
+            if [ "$active" = 1 ]; then
+                tmux send-keys -t "$pane" -H 1b 5b 49
+            else
+                tmux send-keys -t "$pane" -H 1b 5b 4f
+            fi
+        done
+}
+
+# entra no painel da janela; de dentro dele, volta para o pane anterior
+focus() {
+    if [ "$(tmux display-message -p -t "$1" '#{@hub_mini}')" = 1 ]; then
+        tmux last-pane -t "$1"
+        return
+    fi
+    window=$(tmux display-message -p -t "$1" '#{window_id}')
+    pane=$(tmux list-panes -t "$window" -F '#{?@hub_mini,#{pane_id},}' | grep -m1 .) && tmux select-pane -t "$pane"
+}
+
+# vai para a janela `$1` da sessão se ela já roda o hub, senão abre `hub $2` numa nova
+open_tab() {
+    window=$(tmux list-panes -s ${session:+-t "$session"} -F '#{window_id}|#{window_name}|#{pane_current_command}|#{@hub_mini}' |
+        awk -F'|' -v name="$1" '$2==name && $3=="hub" && $4!="1" { print $1; exit }')
+    if [ -n "$window" ]; then
+        tmux select-window -t "$window"
+    else
+        tmux new-window ${session:+-t "$session:"} -n "$1" "'$hub' $2"
+    fi
+}
+
+session=$3
+case "$1" in
+    on) on ;;
+    off) locked off ;;
+    toggle) if enabled; then locked off; else on; fi ;;
+    auto) disabled || config_off || on ;;
+    restart) disabled || config_off || { locked off && on; } ;;
+    sync) if enabled; then locked sync; fi ;;
+    focus) focus "$2" ;;
+    focus-sync) focus_sync "$2" ;;
+    wtf) open_tab wtf wtf ;;
+    open) "$HOME/.local/bin/hub-open" "$2" "$session" ;;
+    *)
+        echo "uso: hub-mini on | off | toggle | auto | restart" >&2
+        exit 2
+        ;;
+esac

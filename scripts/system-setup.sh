@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Parte do sistema do Arch nativo que precisa de root (o restore.sh não aplica): tela de login (greetd + tuigreet).
+#   sudo-prompt: scripts/system-setup.sh [-y]     -y não pergunta
+# Fonte: orbit/linux/system/ (espelho de /etc). Faz backup do arquivo antigo (*.bak-<data>) e habilita o greetd, que
+# TROCA o gerenciador de login atual: confirme antes se esta máquina já usa outro (sddm, gdm...).
+set -euo pipefail
+root="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+. "$root/scripts/platform.sh"
+[ "$IS_WSL" = 1 ] && { echo "system-setup: só para o Arch nativo." >&2; exit 1; }
+src="$root/orbit/linux/system/etc/greetd/config.toml"
+[ -f "$src" ] || { echo "falta $src" >&2; exit 1; }
+yes=0; [ "${1:-}" = -y ] && yes=1
+echo "Vai instalar /etc/greetd/config.toml (tuigreet) e habilitar o greetd.service (substitui o gerenciador de login atual)."
+if [ "$yes" = 0 ]; then
+  read -r -p "continuar? [s/N] " r
+  [[ $r =~ ^[sSyY]$ ]] || { echo "cancelado, nada foi alterado"; exit 1; }
+fi
+pacman -Qq greetd greetd-tuigreet >/dev/null 2>&1 || { echo "instale antes: greetd greetd-tuigreet (scripts/deps.sh)" >&2; exit 1; }
+sudo install -d /etc/greetd
+[ -f /etc/greetd/config.toml ] && ! cmp -s "$src" /etc/greetd/config.toml && sudo cp -a /etc/greetd/config.toml "/etc/greetd/config.toml.bak-$(date +%Y%m%d-%H%M%S)"
+sudo install -m644 "$src" /etc/greetd/config.toml
+sudo systemctl enable greetd.service
+echo "pronto: o login por greetd vale a partir do próximo boot."

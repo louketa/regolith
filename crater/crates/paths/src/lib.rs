@@ -1,0 +1,87 @@
+//! Runtime folders shared by `hub` and `hub-bot-worker`: config, cache and data.
+//!
+//! The folders are named `regolith`. Before that they were named `oxid-moon` and, before that,
+//! `hub-tui`, so every lookup falls back to the newest old folder that exists, and `migrate`
+//! renames it on first run and leaves a symlink per old name behind (an older `hub` on another
+//! machine keeps working).
+
+use std::path::{Path, PathBuf};
+
+/// Current folder name under `~/.config`, `~/.cache` and `~/.local/share`.
+pub const NAME: &str = "regolith";
+/// Previous folder names, newest first: still read when they are the only ones that exist.
+pub const LEGACY: [&str; 2] = ["oxid-moon", "hub-tui"];
+
+const BASES: [&str; 3] = [".config", ".cache", ".local/share"];
+
+/// `~/.config/regolith` (or the newest legacy folder while only that one exists).
+pub fn config_dir(home: &Path) -> PathBuf {
+    resolve(&home.join(".config"))
+}
+
+/// `~/.cache/regolith` (or the legacy folder, see `config_dir`).
+pub fn cache_dir(home: &Path) -> PathBuf {
+    resolve(&home.join(".cache"))
+}
+
+/// `~/.local/share/regolith` (or the legacy folder, see `config_dir`).
+pub fn data_dir(home: &Path) -> PathBuf {
+    resolve(&home.join(".local/share"))
+}
+
+/// `regolith` wins when it exists; else the newest legacy folder that exists; else `regolith`
+/// (a fresh machine).
+fn resolve(base: &Path) -> PathBuf {
+    let new = base.join(NAME);
+    if exists(&new) {
+        return new;
+    }
+    LEGACY
+        .iter()
+        .map(|l| base.join(l))
+        .find(|p| exists(p))
+        .unwrap_or(new)
+}
+
+/// A dangling symlink still counts: it is something the user (or `migrate`) put there.
+fn exists(p: &Path) -> bool {
+    p.symlink_metadata().is_ok()
+}
+
+/// Renames the legacy folders to `regolith` and leaves a symlink for every old name behind.
+/// Only a real legacy folder is moved (the newest one), and only when `regolith` is absent. It
+/// never reads the files (tokens keep their mode) and never fails: on any error the legacy
+/// fallback of `resolve` keeps working.
+pub fn migrate(home: &Path) {
+    for base in BASES {
+        migrate_base(&home.join(base));
+    }
+}
+
+fn migrate_base(base: &Path) {
+    let new = base.join(NAME);
+    if exists(&new) {
+        return;
+    }
+    let Some(old) = LEGACY.iter().map(|l| base.join(l)).find(|p| is_real_dir(p)) else {
+        return;
+    };
+    if std::fs::rename(&old, &new).is_ok() {
+        for l in LEGACY {
+            let link = base.join(l);
+            if !exists(&link) {
+                // relative target: the link survives a moved or bind-mounted $HOME
+                let _ = std::os::unix::fs::symlink(NAME, &link);
+            }
+        }
+    }
+}
+
+fn is_real_dir(p: &Path) -> bool {
+    p.symlink_metadata()
+        .map(|m| m.file_type().is_dir())
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests;

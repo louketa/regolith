@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Sincroniza o workspace (crater + orbit, um repositório só) entre máquinas (WSL pessoal, notebook, Arch).
+#   hub-sync [pull]   git pull; compila e instala hub/theme se crater/ mudou; aplica orbit/ se mudou
+#   hub-sync push     backup do $HOME -> orbit/, commit só de orbit/ e push (avisa do resto sem commitar)
+#   hub-sync build    só compila e instala hub e theme (sem git)
+#   hub-sync status   à frente/atrás do remoto e arquivos modificados por área
+# Opções: -y (push sem perguntar), --allow-delete (push aceitando remoções em orbit/), -f (refaz tudo, mesmo sem mudança).
+# Executável de verdade: ~/.local/bin/hub-sync é um symlink para este arquivo (o restore.sh cria). Nunca alias.
+set -euo pipefail
+
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+hub="$root/crater"
+dot="$root/orbit"
+. "$root/scripts/platform.sh"
+. "$root/scripts/private.sh"
+
+mode=pull; yes=0; allow_delete=0; force=0
+for a in "$@"; do
+  case "$a" in
+    pull|push|build|status) mode=$a ;;
+    -y) yes=1 ;;
+    --allow-delete) allow_delete=1 ;;
+    -f|--force) force=1 ;;
+    *) echo "uso: hub-sync [pull|push|build|status] [-y] [--allow-delete] [-f]" >&2; exit 2 ;;
+  esac
+done
+
+g() { git -C "$root" "$@"; }
+say() { printf '\n==> %s\n' "$*"; }
+warn() { printf 'AVISO: %s\n' "$*" >&2; }
+has_upstream() { g rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; }
+# pasta privada (scripts/private.sh) é um git à parte, opcional
+pg() { git -C "$PRIVATE" "$@"; }
+private_git() { [ -n "$PRIVATE" ] && [ -d "$PRIVATE/.git" ]; }
+private_upstream() { pg rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; }
+
+build_install() {
+  say "build (hub + theme + regolith-api)"
+  (cd "$hub" && cargo build --release --workspace --quiet)
+  mkdir -p "$HOME/.local/bin"
+  local panel=auto s
+  for s in hub-open hub-mini; do
+    if ! cmp -s "$hub/scripts/$s" "$HOME/.local/bin/$s"; then
+      install -m755 "$hub/scripts/$s" "$HOME/.local/bin/$s"; echo "instalado: $s"; panel=restart
+    fi
+  done
+  for b in hub theme regolith-api; do
+    if ! cmp -s "$hub/target/release/$b" "$HOME/.local/bin/$b"; then
+      install -m755 "$hub/target/release/$b" "$HOME/.local/bin/$b"; echo "instalado: $b"
+      [ "$b" != hub ] || panel=restart
+    else echo "em dia: $b"; fi
+  done
+  ln -sfn "$root/scripts/hub-sync" "$HOME/.local/bin/hub-sync"
+  # painel lateral: liga no tmux que já está aberto, ou reinicia para usar a versão nova
+  if command -v tmux >/dev/null && tmux info >/dev/null 2>&1; then
+    tmux run-shell "'$HOME/.local/bin/hub-mini' $panel" || warn "o painel do tmux não ligou"
+  fi
+}
+
+do_pull() {
+  local before after changed="" hub_changed=0 dot_changed=0
+  say "git pull ($(g symbolic-ref --short HEAD))"
+  before=$(g rev-parse HEAD 2>/dev/null || echo "")
+  if has_upstream; then
+    g fetch --all --prune --quiet
+    g pull --ff-only --autostash --quiet || { warn "não deu fast-forward (branch divergente?). Resolva com git em $root."; exit 1; }
+    after=$(g rev-parse HEAD)
+    if [ "$before" != "$after" ]; then
+      changed=$(g diff --name-only "$before" "$after")
+      grep -q '^crater/' <<<"$changed" && hub_changed=1
+      grep -q '^orbit/' <<<"$changed" && dot_changed=1
+      echo "atualizado: $(g log --oneline -1)"
+    else echo "já em dia: $(g log --oneline -1)"; fi
+  else
+    warn "sem remoto configurado: pulando o pull (git remote add origin <url>)"
+  fi
+
+  if private_git && private_upstream; then
+    say "pasta privada: git pull"
+    local pbefore
+    pbefore=$(pg rev-parse HEAD)
+    pg pull --ff-only --autostash --quiet || { warn "a pasta privada não deu fast-forward; resolva com git em $PRIVATE"; exit 1; }
+    [ "$pbefore" != "$(pg rev-parse HEAD)" ] && dot_changed=1 && echo "atualizado: $(pg log --oneline -1)"
+  fi
+
+  if [ "$hub_changed" = 1 ] || [ "$force" = 1 ]; then
+    say "cargo test --workspace"
+    (cd "$hub" && cargo test --workspace --quiet)
+  fi
+  build_install
+
+  if [ "$dot_changed" = 1 ] || [ "$force" = 1 ]; then
+    say "aplicando orbit (backup do que for sobrescrito em ~/.orbit-backup-*)"
+    "$root/scripts/restore.sh" --no-packages >/dev/null
+    command -v tmux >/dev/null && tmux info >/dev/null 2>&1 && tmux source-file "$HOME/.config/tmux/tmux.conf" && echo "tmux recarregado"
+  fi
+  say "pronto — abra um terminal novo se o .zshrc mudou"
+}
+
+do_push() {
+  say "backup do \$HOME -> orbit/"
+  "$root/scripts/backup.sh" >/dev/null
+
+  # trava de segurança: máquina atrasada não pode apagar do repo o que só existe nele
+  local deleted
+  deleted=$(g diff --name-only --diff-filter=D -- orbit)
+  if [ -n "$deleted" ] && [ "$allow_delete" = 0 ]; then
+    echo "$deleted" | xargs -d '\n' git -C "$root" checkout --
+    warn "o backup removeria $(echo "$deleted" | wc -l) arquivo(s) do repo (esta máquina está atrasada?). Nada foi commitado; os arquivos foram restaurados."
+    echo "$deleted" | head -8 >&2
+    echo "Rode 'hub-sync pull' primeiro. Se a remoção é de propósito: hub-sync push --allow-delete" >&2
+    exit 1
+  fi
+
+  # só orbit/ entra no commit do sync; as listas de pacotes são por máquina e ficam de fora
+  g add -A -- orbit ':!orbit/packages'
+  # trava contra segredo: valor longo em TOKEN/SECRET/PASSWORD/API_KEY nas linhas adicionadas aborta o push
+  if g diff --cached -U0 | grep -E '^\+[^+].*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY)[A-Za-z_]*[=:][ ]*["'"'"']?[A-Za-z0-9_./+-]{16,}' | sed -E 's/([=:][ ]*["'"'"']?[A-Za-z0-9]{4})[A-Za-z0-9_.\/+-]*/\1<oculto>/' | head -3 | grep -q .; then
+    g reset -q
+    warn "possível segredo no diff (TOKEN/SECRET/PASSWORD/API_KEY com valor). Nada foi commitado. Tire do repo (ou exclua no backup.sh) e rode de novo."
+    exit 1
+  fi
+  if g diff --cached --quiet; then
+    echo "nada de orbit/ para commitar"
+  else
+    g diff --cached --stat
+    if [ "$yes" = 0 ]; then
+      [ -t 0 ] || { g reset -q; warn "sem terminal: use -y para confirmar"; exit 1; }
+      read -r -p "commitar e dar push? [s/N] " r
+      [[ $r =~ ^[sSyY]$ ]] || { g reset -q; echo "cancelado (nada commitado)"; exit 1; }
+    fi
+    g commit -q -m "chore(orbit): sincroniza $(uname -n)"
+  fi
+
+  if private_git; then
+    pg add -A
+    if ! pg diff --cached --quiet; then
+      say "pasta privada ($PRIVATE)"
+      pg diff --cached --stat
+      if [ "$yes" = 1 ] || { [ -t 0 ] && read -r -p "commitar e dar push da pasta privada? [s/N] " r && [[ $r =~ ^[sSyY]$ ]]; }; then
+        pg commit -q -m "chore: sincroniza $(uname -n)"
+        private_upstream && { pg pull --rebase --autostash --quiet && pg push --quiet && echo "privado: push ok" || warn "privado: push falhou; resolva com git em $PRIVATE"; }
+      else pg reset -q; echo "privado: nada commitado"; fi
+    fi
+  elif [ -r "$HOME/.zshrc.local" ]; then
+    warn "pasta privada não encontrada (REGOLITH_PRIVATE ou regolith-private na Área de Trabalho): o que é seu não foi salvo"
+  fi
+
+  local other
+  other=$(g status --porcelain -- . ':!orbit' | wc -l)
+  [ "$other" -gt 0 ] && warn "$other arquivo(s) fora de orbit/ com mudança (ex.: crater/): não commito por você"
+
+  if ! has_upstream; then warn "sem remoto configurado: commit feito, push não (git remote add origin <url>)"; return 0; fi
+  g pull --rebase --autostash --quiet || { warn "o remoto tem commits que conflitam com os seus; resolva com git em $root e rode de novo"; exit 1; }
+  if [ -n "$(g log '@{u}..HEAD' --oneline)" ]; then g push --quiet && echo "push ok"; else echo "nada para enviar"; fi
+}
+
+do_status() {
+  local br ahead=0 behind=0 up
+  has_upstream && g fetch --all --prune --quiet 2>/dev/null || true
+  br=$(g symbolic-ref --short HEAD)
+  if up=$(g rev-parse --abbrev-ref '@{u}' 2>/dev/null); then
+    read -r ahead behind < <(g rev-list --left-right --count "HEAD...$up")
+  else up="(sem remoto)"; fi
+  echo "$br → $up: à frente $ahead · atrás $behind"
+  private_git && echo "privado ($PRIVATE): $(pg status --porcelain | wc -l) modificado(s)"
+  printf 'modificados: crater %s · orbit %s · resto %s\n' \
+    "$(g status --porcelain -- crater | wc -l)" "$(g status --porcelain -- orbit | wc -l)" \
+    "$(g status --porcelain -- . ':!crater' ':!orbit' | wc -l)"
+}
+
+case $mode in
+  pull) do_pull ;;
+  push) do_push ;;
+  build) build_install ;;
+  status) do_status ;;
+esac

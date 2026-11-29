@@ -1,0 +1,7 @@
+# Desktop do Arch nativo: pacotes do AUR (yay/paru; o deps.sh instala o yay se não houver nenhum dos dois).
+# rofi-lbonn-wayland-git fornece o `rofi` (fork com Wayland). spotify é o que o spicetify-setup.sh customiza.
+rofi-lbonn-wayland-git
+flameshot-git
+rofi-greenclip
+greenclip
+spotify

@@ -1,0 +1,64 @@
+# Mono Sepia — Sépia (cinza quente) sobre preto — monocromático em papel antigo
+name  = "mono-sepia"
+label = "Mono Sepia"
+kind  = "dark"
+
+[colors]
+bg      = "#090806"
+bg_alt  = "#110f0d"
+bg_deep = "#060503"
+fg      = "#d6c6b3"
+dim     = "#605649"
+subtle  = "#807362"
+delim   = "#a59683"
+line    = "#201c17"
+sel     = "#352e24"
+sel_fg  = "#f2ede6"
+accent1 = "#a68559"
+accent2 = "#d2c2aa"
+red     = "#ff5555"
+green   = "#a68559"
+yellow  = "#c7a696"
+blue    = "#827046"
+magenta = "#b59e75"
+cyan    = "#d2c2aa"
+white   = "#ffffff"
+ansi    = ["#110f0d", "#ff5555", "#a68559", "#c7a696", "#827046", "#b59e75", "#d2c2aa", "#d6c6b3"]
+brights = ["#605649", "#ff7a7a", "#c9b59c", "#dcc7bd", "#a39470", "#c9b99c", "#e1d7c6", "#f2ede6"]
+
+[diff]
+add    = "#282117"
+change = "#211d13"
+delete = "#351b15"
+text   = "#352e24"
+
+[tabbar]
+bg          = "#060503"
+active_bg   = "#090806"
+active_fg   = "#d2c2aa"
+inactive_bg = "#060503"
+inactive_fg = "#605649"
+hover_bg    = "#110f0d"
+hover_fg    = "#a68559"
+
+[mascot]
+body        = "#a68559"
+caption     = "#d2c2aa"
+caption_dim = "#605649"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#d2c2aa", right = "#d2c2aa", bottom = "#a68559", left = "#a68559" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"

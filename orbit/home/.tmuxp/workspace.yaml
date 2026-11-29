@@ -1,0 +1,10 @@
+session_name: workspace
+windows:
+- focus: 'true'
+  layout: ded6,130x35,0,0,27
+  options:
+    automatic-rename: false
+  panes:
+  - shell_command: claude
+  start_directory: '~'
+  window_name: claude

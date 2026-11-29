@@ -1,0 +1,19 @@
+[package]
+name = "regolith-core"
+version = "0.1.0"
+edition = "2024"
+
+# Dados e lógica que o TUI (`hub`) e a GUI (`regolith-api`) compartilham: fontes da Home, Daily, Calc, SSH, Bots, Mr Smith.
+# Nada aqui desenha; o desenho fica em cada front-end.
+[lib]
+name = "regolith_core"
+
+[dependencies]
+anyhow = "1.0.104"
+bot-worker = { path = "../bot-worker" }
+paths = { path = "../paths" }
+ratatui = "0.30.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+toml = { version = "0.9", features = ["preserve_order"] }
+libc = "0.2"

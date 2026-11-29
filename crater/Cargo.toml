@@ -1,0 +1,27 @@
+[package]
+name = "crater"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "hub"
+path = "src/main.rs"
+
+[workspace]
+members = ["crates/paths", "crates/services", "crates/mod-gpu", "crates/dynamic", "crates/term", "crates/theme", "crates/bot-worker", "crates/gui-api", "crates/core"]
+
+[dependencies]
+anyhow = "1.0.104"
+libc = "0.2"
+serde = { version = "1.0.229", features = ["derive"] }
+ratatui = "0.30.2"
+bot-worker = { path = "crates/bot-worker" }
+regolith-core = { path = "crates/core" }
+paths = { path = "crates/paths" }
+dynamic = { path = "crates/dynamic" }
+mod-gpu = { path = "crates/mod-gpu" }
+services = { path = "crates/services" }
+theme-engine = { path = "crates/theme" }
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+toml = { version = "0.9", features = ["preserve_order"] }
+term = { path = "crates/term" }

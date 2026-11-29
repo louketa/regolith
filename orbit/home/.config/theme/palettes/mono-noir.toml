@@ -1,0 +1,64 @@
+# Mono Noir — Tons de cinza sobre preto — o Matrix monocromático
+name  = "mono-noir"
+label = "Mono Noir"
+kind  = "dark"
+
+[colors]
+bg      = "#08090a"
+bg_alt  = "#101113"
+bg_deep = "#050506"
+fg      = "#d3d5d9"
+dim     = "#5b5f69"
+subtle  = "#797f8b"
+delim   = "#a0a4ac"
+line    = "#1e2023"
+sel     = "#33363b"
+sel_fg  = "#f0f1f2"
+accent1 = "#a9adb4"
+accent2 = "#cfd1d5"
+red     = "#ff5555"
+green   = "#a9adb4"
+yellow  = "#ccd0d2"
+blue    = "#848794"
+magenta = "#b6b9c0"
+cyan    = "#cfd1d5"
+white   = "#ffffff"
+ansi    = ["#101113", "#ff5555", "#a9adb4", "#ccd0d2", "#848794", "#b6b9c0", "#cfd1d5", "#d3d5d9"]
+brights = ["#5b5f69", "#ff7a7a", "#c7cace", "#dfe1e3", "#a4a6b0", "#c8cad0", "#dedfe2", "#f0f1f2"]
+
+[diff]
+add    = "#27292d"
+change = "#212226"
+delete = "#351b15"
+text   = "#33363b"
+
+[tabbar]
+bg          = "#050506"
+active_bg   = "#08090a"
+active_fg   = "#cfd1d5"
+inactive_bg = "#050506"
+inactive_fg = "#5b5f69"
+hover_bg    = "#101113"
+hover_fg    = "#a9adb4"
+
+[mascot]
+body        = "#a9adb4"
+caption     = "#cfd1d5"
+caption_dim = "#5b5f69"
+
+[features]
+glass       = true
+opacity     = 0.80
+fancy_tabs  = true
+padding     = 0
+font_size   = 11.5
+line_height = 1.1
+cursor      = "BlinkingBar"
+frame       = { top = "#cfd1d5", right = "#cfd1d5", bottom = "#a9adb4", left = "#a9adb4" }
+tmux        = "neon"
+neko        = true
+zsh_theme   = "theme-active"
+nvim        = "generated"
+claude      = "dark-ansi"     # herda a paleta ANSI do terminal: acompanha o WezTerm ao vivo (custom = cores RGB fixas, só relidas ao reiniciar o Claude)
+colorize    = true
+pgcli_style = "gruvbox-dark"
