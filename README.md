@@ -1,47 +1,52 @@
 # regolith
 
-Um painel pra tocar o dia de dev sem sair do teclado: sobe e derruba os serviços dos projetos, mostra o que os
-agentes do Claude Code estão fazendo, troca o tema de tudo de uma vez e ainda tem calculadora, SSH e daily.
+[Português](README.pt-BR.md)
 
-Roda no terminal (ratatui) e numa janela nativa (wry, sem Electron). As duas usam o mesmo backend em Rust,
-então o que existe numa existe na outra. Junto vêm as configs do `$HOME` que eu uso no WSL e no Arch.
+A dashboard for running my dev day without leaving the keyboard: it starts and stops the services of each project,
+shows what my Claude Code agents are up to, switches the theme of everything at once, and has a calculator, SSH and
+a daily standup writer on the side.
 
-![a janela](docs/gifs/gui.gif)
+It runs in the terminal (ratatui) and in a native window (wry, no Electron). Both sit on the same Rust backend, so
+whatever exists in one exists in the other. The `$HOME` configs I use on WSL and on Arch come along with it.
+
+The interface is in Portuguese, since it's built for me first.
+
+![the window](docs/gifs/gui.gif)
 
 <table>
 <tr>
-<td><img src="docs/gifs/inicio.gif" alt="TUI: tela inicial"></td>
-<td><img src="docs/screenshots/gui-home.png" alt="GUI: início"></td>
+<td><img src="docs/gifs/inicio.gif" alt="TUI: start screen"></td>
+<td><img src="docs/screenshots/gui-home.png" alt="GUI: home"></td>
 </tr>
-<tr><td align="center">terminal</td><td align="center">janela</td></tr>
+<tr><td align="center">terminal</td><td align="center">window</td></tr>
 </table>
 
-## Sistemas
+## Systems
 
-Cada projeto é uma pasta com um `services.toml` dizendo como subir, qual porta e onde fica o log.
-No terminal: `s` liga, `x` para, `P`/`X` liga ou para o projeto inteiro, `C` abre um bash na pasta do sistema.
-O que um hub sobe, qualquer outro hub (ou a janela) enxerga e consegue parar.
+Each project is a folder with a `services.toml` that says how to start it, which port it uses and where the log goes.
+In the terminal: `s` starts, `x` stops, `P`/`X` start or stop the whole project, `C` opens a bash in the service folder.
+Anything one hub starts, any other hub (or the window) can see and stop.
 
-![sistemas](docs/gifs/sistemas.gif)
+![systems](docs/gifs/sistemas.gif)
 
-![sistemas na janela](docs/screenshots/gui-systems.png)
+![systems in the window](docs/screenshots/gui-systems.png)
 
 ## Mr Smith
 
-Os agentes do Claude Code que estão rodando, numa sala 3D desenhada no próprio terminal. Cada mesa é uma sessão:
-o que pediram, em que fase está (lendo, editando, testando), quanto de contexto já foi e se está esperando você.
-`Enter` leva a câmera até a mesa e abre o detalhe.
+The Claude Code agents that are running, in a 3D room drawn inside the terminal. Each desk is a session: what was
+asked, which phase it's in (reading, editing, testing), how much context is used and whether it's waiting on you.
+`Enter` flies the camera to the desk and opens the details.
 
 ![mr smith](docs/gifs/smith.gif)
 
-![mr smith na janela](docs/screenshots/gui-smith.png)
+![mr smith in the window](docs/screenshots/gui-smith.png)
 
-## Temas
+## Themes
 
-46 paletas com prévia ao vivo. Aplicou, muda junto: terminal, tmux, nvim, btop, lazygit, a janela, a barra do
-Windows (Zebar), o Spotify e, no Arch, o niri e o noctalia.
+46 palettes with live preview. Apply one and it all changes together: terminal, tmux, nvim, btop, lazygit, the
+window, the Windows sidebar (Zebar), Spotify and, on Arch, niri and noctalia.
 
-![temas](docs/gifs/temas.gif)
+![themes](docs/gifs/temas.gif)
 
 | | |
 |---|---|
@@ -50,131 +55,132 @@ Windows (Zebar), o Spotify e, no Arch, o niri e o noctalia.
 
 ## WTF
 
-Dashboard montado por um `wtf.toml`: calendário, CPU e memória, notas, checagem de URLs, saída de comandos.
-Sem o arquivo vale um layout padrão.
+A dashboard laid out by a `wtf.toml`: calendar, CPU and memory, notes, URL checks, command output.
+Without the file you get a default layout.
 
 <table>
 <tr>
-<td><img src="docs/screenshots/home.png" alt="WTF no terminal"></td>
-<td><img src="docs/screenshots/gui-wtf.png" alt="WTF na janela"></td>
+<td><img src="docs/screenshots/home.png" alt="WTF in the terminal"></td>
+<td><img src="docs/screenshots/gui-wtf.png" alt="WTF in the window"></td>
 </tr>
 </table>
 
-## O resto
+## The rest
 
-`/` (ou `Ctrl+K` na janela) busca qualquer coisa: telas, sistemas, hosts, temas.
+`/` (or `Ctrl+K` in the window) searches everything: screens, services, hosts, themes.
 
-![paleta](docs/gifs/paleta.gif)
+![palette](docs/gifs/paleta.gif)
 
 <table>
 <tr>
-<td><img src="docs/screenshots/calc.png" alt="calculadora"></td>
-<td><img src="docs/screenshots/gui-calc.png" alt="calculadora na janela"></td>
+<td><img src="docs/screenshots/calc.png" alt="calculator"></td>
+<td><img src="docs/screenshots/gui-calc.png" alt="calculator in the window"></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/ssh.png" alt="ssh"></td>
-<td><img src="docs/screenshots/gui-gpu.png" alt="gpu na janela"></td>
+<td><img src="docs/screenshots/gui-gpu.png" alt="gpu in the window"></td>
 </tr>
-<tr><td align="center">calculadora e SSH</td><td align="center">calculadora e GPU (só no WSL, fala com um daemon no Windows)</td></tr>
+<tr><td align="center">calculator and SSH</td><td align="center">calculator and GPU (WSL only, talks to a daemon on Windows)</td></tr>
 </table>
 
-Os dados das imagens são inventados (`acme`, `example.com`). Saem de scripts que rodam o hub num `$HOME` falso:
-`crater/scripts/tour.sh` e `gifs.sh` pro terminal, `gui-shots.sh` pra janela (Chromium headless, nenhuma janela abre).
+Everything in these images is made up (`acme`, `example.com`). They come from scripts that run the hub with a fake
+`$HOME`: `crater/scripts/tour.sh` and `gifs.sh` for the terminal, `gui-shots.sh` for the window (headless Chromium,
+no window opens).
 
-## Instalar
+## Install
 
 ```bash
 git clone https://github.com/louketa/regolith.git ~/repo/regolith
 ~/repo/regolith/install.sh
 ```
 
-O `install.sh` mostra o que vai instalar e pergunta antes de qualquer `sudo`: pacotes, Rust, oh-my-zsh, plugins do
-tmux e do nvim. Depois compila o `hub` e o `theme`. Arquivo que ele sobrescreve vai antes pra `~/.orbit-backup-<data>`.
+`install.sh` shows what it's going to install and asks before any `sudo`: packages, Rust, oh-my-zsh, tmux and nvim
+plugins. Then it builds `hub` and `theme`. Any file it overwrites is copied to `~/.orbit-backup-<date>` first.
 
-Opcional:
+Optional:
 
-- `install.sh --gui` compila a janela (no WSL vira um `.exe` com atalho na área de trabalho).
-- `orbit/windows/install-shell.sh` instala a barra lateral do Zebar no Windows.
-- `scripts/system-setup.sh` troca a tela de login do Arch (greetd), com sudo e confirmação.
+- `install.sh --gui` builds the window (on WSL it becomes an `.exe` with a desktop shortcut).
+- `orbit/windows/install-shell.sh` installs the Zebar sidebar on Windows.
+- `scripts/system-setup.sh` swaps the Arch login screen (greetd), with sudo and a confirmation.
 
-Testado no Arch (nativo e WSL). Em Debian/Ubuntu o `deps.sh` tenta, mas sem promessa.
+Tested on Arch (native and WSL). On Debian/Ubuntu `deps.sh` gives it a try, no promises.
 
-## Configuração
+## Configuration
 
-Tudo em `~/.config/regolith/`:
+Everything lives in `~/.config/regolith/`:
 
-| Arquivo | Pra quê |
+| File | What for |
 |---|---|
-| `projects/<nome>/services.toml` | os sistemas de cada projeto (tem um exemplo em `crater/projects/exemplo`) |
-| `wtf.toml` | layout do dashboard |
-| `ssh.toml` | hosts da aba SSH |
-| `settings.toml` | tela inicial, animações, sistemas ocultos e recursos extras |
+| `projects/<name>/services.toml` | the services of each project (there's an example in `crater/projects/exemplo`) |
+| `wtf.toml` | dashboard layout |
+| `ssh.toml` | hosts for the SSH tab |
+| `settings.toml` | start screen, animations, hidden services and extra features |
 
-Alguns recursos só aparecem se você ligar, porque só fazem sentido no meu hardware:
+Some features only show up if you turn them on, because they only make sense on my hardware:
 
 ```toml
 # ~/.config/regolith/settings.toml
-nome = "Ana"              # aparece na saudação da janela
-recursos = ["pstates"]    # aba P-states da GPU
+nome = "Ana"              # shown in the window's greeting
+recursos = ["pstates"]    # GPU P-states tab
 ```
 
-Os Bots aparecem sozinhos quando existe um `bots.toml`.
+Bots show up on their own when there's a `bots.toml`.
 
-### Pasta privada
+### Private folder
 
-O que é só meu (projetos do trabalho, chaves, perfis do Claude Code) não fica neste repo. Fica numa pasta
-`regolith-private`, que o regolith procura na área de trabalho ou em `REGOLITH_PRIVATE`.
-Se ela existir, o `restore.sh` aplica por cima do que está aqui. Se não existir, tudo funciona com os padrões.
+What's only mine (work projects, keys, Claude Code profiles) isn't in this repo. It lives in a `regolith-private`
+folder, which regolith looks for on the desktop or in `REGOLITH_PRIVATE`. If it exists, `restore.sh` applies it on
+top of what's here. If it doesn't, everything works with the defaults.
 
 ```
 regolith-private/
-├── home/        por cima do orbit/home (ex.: .zshrc.local, .gitconfig.local)
-├── paths.txt    o que o backup traz do $HOME pra home/
-├── chaves/      tokens, fora do git; voltam com permissão 600
-├── chaves.txt   quais arquivos são chaves
-├── projects/    vira ~/.config/regolith/projects
-└── claude/      perfis do Claude Code
+├── home/        on top of orbit/home (e.g. .zshrc.local, .gitconfig.local)
+├── paths.txt    what the backup brings from $HOME into home/
+├── chaves/      tokens, outside git; restored with mode 600
+├── chaves.txt   which files are keys
+├── projects/    becomes ~/.config/regolith/projects
+└── claude/      Claude Code profiles
 ```
 
-Dá pra usar o mesmo esquema: crie a pasta, ponha seus arquivos e rode `scripts/restore.sh`.
+You can use the same setup: create the folder, put your files in it and run `scripts/restore.sh`.
 
-## Entre máquinas
+## Across machines
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `hub-sync` | puxa o repo (e a pasta privada), recompila se mudou código, reaplica as configs se mudaram |
-| `hub-sync push` | copia o `$HOME` pro repo e pra pasta privada, mostra o diff e pergunta antes de commitar |
-| `hub-sync status` | o que está à frente ou atrás em cada lado |
+| `hub-sync` | pulls the repo (and the private folder), rebuilds if code changed, reapplies configs if they changed |
+| `hub-sync push` | copies `$HOME` into the repo and the private folder, shows the diff and asks before committing |
+| `hub-sync status` | what's ahead or behind on each side |
 
-O `push` se recusa a apagar arquivo do repo (máquina desatualizada) e a commitar algo com cara de token.
+`push` refuses to delete files from the repo (machine out of date) and to commit anything that looks like a token.
 
-## Arch nativo
+## Native Arch
 
-niri (janelas em colunas que rolam), noctalia (barra, launcher, notificações), greetd e alacritty.
-A config fica em `orbit/linux/` e só é aplicada fora do WSL. O tema chega no niri, no noctalia e no GTK pelo mesmo
-`theme set`. Depois do primeiro login, rode uma vez `theme set $(theme current)`.
+niri (scrolling columns of windows), noctalia (bar, launcher, notifications), greetd and alacritty.
+The config is in `orbit/linux/` and only applies outside WSL. The theme reaches niri, noctalia and GTK through the
+same `theme set`. After the first login, run `theme set $(theme current)` once.
 
-## Estrutura
+## Layout
 
 ```
 crater/
-├── src/            o hub (terminal)
+├── src/            the hub (terminal)
 ├── crates/
-│   ├── core/       dados e regras, sem desenho (usado pelo terminal e pela janela)
-│   ├── gui-api/    regolith-api: o core em JSON por linha
-│   ├── services/   subir, parar e checar serviços
-│   ├── mod-gpu/    aba de GPU (WSL + daemon no Windows)
-│   └── theme/      o motor de temas
-├── gui/            a janela (wry + HTML/CSS, sem build de front)
-└── scripts/        build da janela, gifs e prints do README
+│   ├── core/       data and rules, no drawing (shared by terminal and window)
+│   ├── gui-api/    regolith-api: the core as line-delimited JSON
+│   ├── services/   start, stop and check services
+│   ├── mod-gpu/    GPU tab (WSL + daemon on Windows)
+│   └── theme/      the theme engine
+├── gui/            the window (wry + HTML/CSS, no frontend build)
+└── scripts/        window build, README gifs and screenshots
 orbit/
-├── home/           vai pro $HOME
-├── linux/          só no Arch nativo
-├── windows/        WezTerm, Zebar e o vigia do Windows
-└── themes/         cada tema exportado como plugin do nvim
+├── home/           goes to $HOME
+├── linux/          native Arch only
+├── windows/        WezTerm, Zebar and the Windows watcher
+└── themes/         each theme exported as an nvim plugin
 scripts/            install, restore, backup, hub-sync
 ```
 
-## Licença
+## License
 
-GPL-3.0 (ver `LICENSE`). Os scripts do openbox em `orbit/linux/home/.config/openbox/scripts` vieram do [Archcraft](https://github.com/archcraft-os), do adi1090x, e mantêm o copyright dele.
+GPL-3.0 (see `LICENSE`). The openbox scripts in `orbit/linux/home/.config/openbox/scripts` come from [Archcraft](https://github.com/archcraft-os), by adi1090x, and keep his copyright.
