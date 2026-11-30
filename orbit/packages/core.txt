@@ -27,3 +27,9 @@ python-pillow
 python-numpy
 yt-dlp
 ffmpeg
+# voz dos mods do Claude Code (orbit/claude-mods): gravar, tocar, enfileirar, cortar e instalar o Piper
+sox
+libpulse
+util-linux
+procps-ng
+uv

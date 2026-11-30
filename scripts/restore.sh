@@ -121,8 +121,8 @@ print(json.dumps(new,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json
   else
     cp -a "$CL/settings.json" "$HOME/.claude/settings.json"
   fi
-  for f in settings.local.json scripts agents themes; do [ -e "$CL/$f" ] && cp -a "$CL/$f" "$HOME/.claude/"; done
-  for f in settings.json settings.local.json agents themes; do
+  for f in settings.local.json keybindings.json scripts agents themes; do [ -e "$CL/$f" ] && cp -a "$CL/$f" "$HOME/.claude/"; done
+  for f in settings.json settings.local.json keybindings.json agents themes; do
     [ -e "$HOME/.claude/$f" ] || continue
     if [ -e "$HOME/.claude-personal/$f" ] && [ ! -L "$HOME/.claude-personal/$f" ]; then mv "$HOME/.claude-personal/$f" "$HOME/.claude-personal/$f.bak-$stamp"; fi
     ln -sfn "$HOME/.claude/$f" "$HOME/.claude-personal/$f"
@@ -150,6 +150,7 @@ for mod in "$PWD"/claude-mods/*/; do
     ln -sfn "$mod" "$dest"
   done
 done
+[ -x "${XDG_DATA_HOME:-$HOME/.local/share}/piper/venv/bin/piper" ] || echo "claude: para o /falar, rode uma vez: $(dirname "$PWD")/scripts/piper-setup.sh"
 
 # estado do tema cyberpunk (on/off) — usado por WezTerm, tmux e nvim
 [ ! -d "$WINHOME" ] || [ -e "$WINHOME/.cyber_state" ] || printf 'on' > "$WINHOME/.cyber_state"

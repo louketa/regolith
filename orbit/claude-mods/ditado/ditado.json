@@ -1,0 +1,7 @@
+{
+  "topico": ["tópico", "topico"],
+  "subtopico": ["subtópico", "subtopico", "sub tópico", "sub-tópico", "item", "letra"],
+  "quebra": ["breakline", "break line", "break-line", "brake line"],
+  "inicio": ["home"],
+  "fim": ["end"]
+}

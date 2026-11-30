@@ -21,7 +21,7 @@ list() { grep -vE '^\s*(#|$)' "$1" 2>/dev/null || true; }
 
 # nomes do Arch -> apt ("-" = não existe no apt: instale por outro meio)
 declare -A APT=([base-devel]=build-essential [fd]=fd-find [rustup]=- [lazygit]=- [tmuxp]=tmuxp [git-delta]=git-delta
-  [ttf-jetbrains-mono-nerd]=- [wezterm]=- [wl-clipboard]=wl-clipboard [xdg-utils]=xdg-utils [python-pillow]=python3-pil [python-numpy]=python3-numpy)
+  [ttf-jetbrains-mono-nerd]=- [wezterm]=- [libpulse]=pulseaudio-utils [procps-ng]=procps [uv]=- [wl-clipboard]=wl-clipboard [xdg-utils]=xdg-utils [python-pillow]=python3-pil [python-numpy]=python3-numpy)
 
 if command -v pacman >/dev/null 2>&1; then pm=pacman
 elif command -v apt-get >/dev/null 2>&1; then pm=apt
@@ -37,6 +37,7 @@ aur_helper=""; for h in yay paru; do command -v "$h" >/dev/null 2>&1 && { aur_he
 for p in $wanted; do
   # rustup já coberto por um cargo existente (ex.: instalado pelo rustup.rs)
   [ "$p" = rustup ] && command -v cargo >/dev/null 2>&1 && continue
+  [ "$p" = uv ] && command -v uv >/dev/null 2>&1 && continue
   case $pm in
     pacman) pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p") ;;
     apt) n=${APT[$p]:-$p}

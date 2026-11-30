@@ -3,7 +3,11 @@
 # Uso: piper-setup.sh [voz...]   (padrão: pt_BR-faber-medium)
 set -euo pipefail
 base="${XDG_DATA_HOME:-$HOME/.local/share}/piper"
-command -v uv >/dev/null || { echo "piper-setup: instale o uv antes" >&2; exit 1; }
+export PATH="$HOME/.local/bin:$PATH"
+# uv instala; paplay, flock e pkill tocam e cortam a fala; sox grava o /voice
+missing=()
+for c in uv paplay flock pkill sox; do command -v "$c" >/dev/null || missing+=("$c"); done
+[ ${#missing[@]} = 0 ] || { echo "piper-setup: falta ${missing[*]} (rode scripts/deps.sh)" >&2; exit 1; }
 [ -x "$base/venv/bin/python" ] || uv venv --quiet --python 3.12 "$base/venv"
 [ -x "$base/venv/bin/piper" ] || uv pip install --quiet --python "$base/venv/bin/python" piper-tts
 mkdir -p "$base/voices"

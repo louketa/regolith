@@ -13,7 +13,10 @@ Os perfis do Claude Code (`settings.json`, `CLAUDE.md`, agents, statusline e hoo
 
 Os mods (plugins que mudam a tela do Claude Code) são públicos e ficam em `claude-mods/`; o `restore.sh` liga cada um na
 pasta de skills dos dois perfis. Hoje: [`cores`](claude-mods/cores/README.md), que colore respostas e o texto digitado, e
-[`voz`](claude-mods/voz/README.md), que fala um resumo de cada resposta (voz local: `scripts/piper-setup.sh`).
+[`voz`](claude-mods/voz/README.md), que fala um resumo de cada resposta (voz local: `scripts/piper-setup.sh`), e [`ditado`](claude-mods/ditado/README.md), que organiza o texto ditado em tópicos.
+
+Numa máquina nova: `hub-sync`, `scripts/deps.sh`, `scripts/piper-setup.sh` e um Claude Code atualizado. O ditado usa
+`/voice tap` com `Ctrl+Q` (o atalho e os ajustes de voz vêm da pasta privada, com os perfis).
 
 ## Sistema de temas (`theme`)
 Um tema é **só um arquivo de paleta** (`home/.config/theme/palettes/<nome>.toml`). O CLI `theme` gera a config de todas as ferramentas a partir dela.
