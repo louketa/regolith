@@ -50,6 +50,8 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
         "todoist_add" => todoist_add(args),
         "claude" => Ok(claude_json()),
         "settings" => Ok(settings_json(api)),
+        "prospect" => Ok(prospect_json()),
+        "prospect_do" => prospect_do(args),
         "settings_set" => settings_set(api, args),
         "zebar_set" => zebar_set(args),
         "calc" => calc(api, args),
@@ -637,13 +639,41 @@ fn renders_json() -> Value {
 fn settings_json(api: &Api) -> Value {
     let cfg = regolith_core::settings::Settings::load(&regolith_core::settings::path(&home()));
     json!({
-        "values": { "animacoes": cfg.animacoes, "inicio": cfg.inicio, "ocultos": cfg.ocultos, "mini": cfg.mini, "nome": cfg.nome, "recursos": cfg.recursos,
+        "tabs": regolith_core::settings::TABS.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>(),
+        "order": cfg.tab_order(),
+        "values": { "abas_ocultas": cfg.abas_ocultas, "abas_ordem": cfg.abas_ordem, "animacoes": cfg.animacoes, "inicio": cfg.inicio, "ocultos": cfg.ocultos, "mini": cfg.mini, "nome": cfg.nome, "recursos": cfg.recursos,
             "bots": cfg.has("bots") || regolith_core::bots_tab::Envs::discover().list.iter().any(|e| e.path.exists()) },
         "systems": api.systems().iter().map(|s| json!({ "project": s.project(), "id": s.id(), "name": s.pending_status().name })).collect::<Vec<_>>(),
         "screens": regolith_core::settings::SCREENS.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>(),
         "file": regolith_core::settings::path(&home()).display().to_string(),
         "zebar": zebar_json(),
     })
+}
+
+/// Prospecção (recurso `prospeccao`): estado, log do bot e ações do script.
+fn prospect_json() -> Value {
+    use regolith_core::prospect;
+    let mut out = prospect::raw(&home());
+    out["log"] = json!(prospect::log_tail(&home(), 60));
+    out["modes"] = json!(prospect::MODES.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>());
+    out["ramos"] = json!(prospect::RAMOS);
+    out
+}
+
+fn prospect_do(args: &Value) -> anyhow::Result<Value> {
+    use regolith_core::{prospect, settings};
+    if !settings::Settings::load(&settings::path(&home())).has(prospect::FEATURE) {
+        anyhow::bail!("prospecção desligada");
+    }
+    let list: Vec<String> = args
+        .get("args")
+        .and_then(Value::as_array)
+        .context("falta 'args'")?
+        .iter()
+        .filter_map(|v| v.as_str().map(String::from))
+        .collect();
+    prospect::command(&home(), &list)?;
+    Ok(Value::Null)
 }
 
 fn settings_set(api: &Api, args: &Value) -> anyhow::Result<Value> {

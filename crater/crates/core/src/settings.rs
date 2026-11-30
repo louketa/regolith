@@ -21,6 +21,21 @@ pub const SCREENS: [(&str, &str); 8] = [
     ("calc", "Calc"),
 ];
 
+/// Abas que podem ser escondidas e reordenadas: `(chave, rótulo)`. Config fica sempre.
+pub const TABS: [(&str, &str); 11] = [
+    ("home", "Início"),
+    ("wtf", "WTF"),
+    ("smith", "Mr Smith"),
+    ("sistemas", "Sistemas"),
+    ("gpu", "GPU / Modos"),
+    ("bots", "Bots"),
+    ("daily", "Daily"),
+    ("ssh", "SSH"),
+    ("calc", "Calc"),
+    ("temas", "Temas"),
+    ("prospeccao", "Prospecção"),
+];
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -36,6 +51,10 @@ pub struct Settings {
     pub nome: String,
     /// Recursos opcionais, desligados por padrão (ex.: `pstates`). Quem não liga não vê a tela nem a entrada.
     pub recursos: Vec<String>,
+    /// Abas escondidas (chaves de `TABS`): somem do trilho da GUI e da faixa do TUI; os atalhos diretos continuam.
+    pub abas_ocultas: Vec<String>,
+    /// Ordem das abas (chaves de `TABS`); as que faltam vão para o fim, na ordem padrão.
+    pub abas_ordem: Vec<String>,
 }
 
 impl Default for Settings {
@@ -47,6 +66,8 @@ impl Default for Settings {
             mini: true,
             nome: String::new(),
             recursos: Vec::new(),
+            abas_ocultas: Vec::new(),
+            abas_ordem: Vec::new(),
         }
     }
 }
@@ -80,6 +101,44 @@ impl Settings {
         let tmp = file.with_extension("toml.tmp");
         std::fs::write(&tmp, body).with_context(|| format!("gravando {}", tmp.display()))?;
         std::fs::rename(&tmp, file).with_context(|| format!("gravando {}", file.display()))
+    }
+
+    /// Todas as chaves de `TABS`, na ordem escolhida.
+    pub fn tab_order(&self) -> Vec<&'static str> {
+        let mut out: Vec<&'static str> = Vec::new();
+        let chosen = self.abas_ordem.iter().map(String::as_str);
+        for key in chosen.chain(TABS.iter().map(|t| t.0)) {
+            if let Some((k, _)) = TABS.iter().find(|t| t.0 == key)
+                && !out.contains(k)
+            {
+                out.push(k);
+            }
+        }
+        out
+    }
+
+    pub fn tab_hidden(&self, key: &str) -> bool {
+        self.abas_ocultas.iter().any(|k| k == key)
+    }
+
+    pub fn toggle_tab(&mut self, key: &str) {
+        if self.tab_hidden(key) {
+            self.abas_ocultas.retain(|k| k != key);
+        } else {
+            self.abas_ocultas.push(key.into());
+        }
+    }
+
+    /// Move a aba `delta` posições (negativo = para cima).
+    pub fn move_tab(&mut self, key: &str, delta: isize) {
+        let mut order = self.tab_order();
+        let Some(i) = order.iter().position(|k| *k == key) else {
+            return;
+        };
+        let to = i.saturating_add_signed(delta).min(order.len() - 1);
+        let item = order.remove(i);
+        order.insert(to, item);
+        self.abas_ordem = order.into_iter().map(String::from).collect();
     }
 
     /// O recurso opcional `name` está ligado.
@@ -123,6 +182,18 @@ impl Settings {
                 let target = target.context("ocultar pede o alvo")?;
                 let hidden = value["oculto"].as_bool();
                 self.set_hidden(target, hidden.context("ocultar pede verdadeiro ou falso")?);
+            }
+            "aba" => {
+                let key = value["alvo"].as_str().context("aba pede o alvo")?;
+                let hidden = value["oculto"].as_bool().context("aba pede verdadeiro ou falso")?;
+                if hidden != self.tab_hidden(key) {
+                    self.toggle_tab(key);
+                }
+            }
+            "mover_aba" => {
+                let key = value["alvo"].as_str().context("mover_aba pede o alvo")?;
+                let delta = value["delta"].as_i64().context("mover_aba pede o passo")?;
+                self.move_tab(key, delta as isize);
             }
             other => bail!("configuração desconhecida: {other}"),
         }
@@ -247,6 +318,19 @@ mod tests {
         s.set_hidden("loja", false);
         assert!(!s.hides("loja", "back"));
         assert!(s.set("ocultar", &json!({"alvo": ""})).is_err());
+    }
+
+    #[test]
+    fn tabs_can_be_hidden_and_reordered() {
+        let mut s = Settings::default();
+        assert_eq!(s.tab_order().len(), TABS.len());
+        s.move_tab("ssh", -100);
+        assert_eq!(s.tab_order()[0], "ssh");
+        assert_eq!(s.tab_order()[1], "home");
+        s.toggle_tab("calc");
+        assert!(s.tab_hidden("calc"));
+        s.toggle_tab("calc");
+        assert!(!s.tab_hidden("calc"));
     }
 
     #[test]

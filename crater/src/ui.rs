@@ -200,6 +200,7 @@ fn draw_tab(f: &mut Frame, app: &App) {
         Tab::Home => return crate::home_ui::draw(f, app, &th),
         Tab::Smith => return crate::home_ui::draw_smith(f, app, &th),
         Tab::Ssh => return crate::ssh_ui::draw(f, app, &th),
+        Tab::Prospect => return crate::prospect_ui::draw(f, app, &th),
         Tab::Daily => return crate::daily_ui::draw(f, app, &th),
         Tab::Calc => return crate::calc_ui::draw(f, app, &th),
         Tab::Settings => return crate::settings_ui::draw(f, app, &th),
@@ -644,9 +645,22 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
                 ("H", "voltar ao Início"),
             ],
         ),
+        Tab::Prospect => (
+            "PROSPECÇÃO",
+            vec![
+                ("1 2 3", "serviços / perto / Brasil"),
+                ("b", "buscar (f ramo, c cidade)"),
+                ("espaço *", "marcar um / todos"),
+                ("a x", "aprovar / recusar"),
+                ("g i", "pôr no grupo / disparar ou parar"),
+                ("w + -", "canal e intervalo do grupo"),
+                ("v ⏎", "filtrar status / detalhes"),
+            ],
+        ),
         Tab::Settings => (
             "CONFIG",
             vec![
+                ("J/K", "reordenar abas"),
                 ("j/k", "mover"),
                 ("⏎ espaço h l", "alterar e salvar"),
                 ("Esc q , O", "voltar"),

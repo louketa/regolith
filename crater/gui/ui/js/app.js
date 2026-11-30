@@ -1,7 +1,7 @@
 // casca: barra de título, trilho lateral, roteador com transições, conexão com o WSL
 (() => {
   const { h, icon, $ } = R;
-  const ORDER = ['home', 'wtf', 'smith', 'systems', 'gpu', 'bots', 'daily', 'ssh', 'calc', 'themes', 'settings'];
+  const ORDER = ['home', 'wtf', 'smith', 'systems', 'gpu', 'bots', 'daily', 'ssh', 'calc', 'themes', 'prospect', 'settings'];
   // chaves da tela inicial (settings.toml, as mesmas do TUI) -> rota da GUI
   const START = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', calc: 'calc' };
   const view = $('#view');
@@ -45,15 +45,23 @@
     if (k === 'settings') rail.append(h('i', { class: 'rail-spacer' }));
     rail.append(b);
   });
-  // telas opcionais: Bots só existe com bots configurados (settings.bots, calculado pelo regolith-api)
+  // trilho do jeito escolhido: ordem e abas ocultas do settings.toml; Bots e Prospecção só quando existem
+  const KEY = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', calc: 'calc', temas: 'themes', prospeccao: 'prospect' };
   R.onSettings = () => {
-    const off = R.settings.bots === false;
-    if (items.bots) items.bots.style.display = off ? 'none' : '';
-    if (off && current === 'bots') R.go('home');
+    const s = R.settings;
+    const order = (s.abas_ordem || []).map((k) => KEY[k]).filter(Boolean);
+    if (order.length) for (const k of order) rail.insertBefore(items[k], rail.querySelector('.rail-spacer'));
+    const off = new Set((s.abas_ocultas || []).map((k) => KEY[k]));
+    if (s.bots === false) off.add('bots');
+    if (!(s.recursos || []).includes('prospeccao')) off.add('prospect');
+    for (const [k, b] of Object.entries(items)) b.style.display = off.has(k) ? 'none' : '';
+    if (off.has(current)) R.go('settings');
+    movePill();
   };
   R.onSettings();
 
   function movePill() {
+    if (!current) return;
     const b = items[current];
     if (!b) return;
     pill.style.opacity = 1;
@@ -131,6 +139,15 @@
   $('#downRetry').addEventListener('click', manualRetry);
 
   // ---------- boot ----------
+  const hideSplash = () => {
+    const splash = $('#boot');
+    if (!splash) return;
+    splash.classList.add('out');
+    setTimeout(() => splash.remove(), 450);
+  };
+  // nunca prende a janela: some em 12s ou assim que o backend avisar que caiu
+  setTimeout(hideSplash, 12000);
+  R.on('down', hideSplash);
   R.palette.init();
   (async () => {
     // a tela inicial é a do settings.toml (guardada em cache para abrir certo antes de o backend responder)
@@ -145,6 +162,7 @@
     R.go(R.views[start] ? start : 'home');
     // o WSL pode demorar a subir (principalmente depois do Modo Jogo): tenta algumas vezes antes de reclamar
     for (let i = 0; i < 6 && !(await connect()); i++) await new Promise((r) => setTimeout(r, 1200));
+    hideSplash();
     R.loadThemes().catch(() => {});
     R.host('host');
     R.rpc('settings').then((d) => R.applySettings(d.values)).catch(() => {});

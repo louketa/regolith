@@ -111,6 +111,11 @@ const ASSETS: &[(&str, &str, &str)] = &[
         include_str!("../ui/js/calc.js"),
     ),
     (
+        "js/prospect.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../ui/js/prospect.js"),
+    ),
+    (
         "js/ssh.js",
         "text/javascript; charset=utf-8",
         include_str!("../ui/js/ssh.js"),
@@ -392,6 +397,7 @@ fn main() -> wry::Result<()> {
         .with_inner_size(LogicalSize::new(1360.0, 840.0))
         .with_min_inner_size(LogicalSize::new(960.0, 600.0))
         .with_decorations(false)
+        .with_background_color(BOOT_BG)
         .with_always_on_top(cfg.on_top)
         .with_visible(!start_hidden)
         .with_window_icon(tao::window::Icon::from_rgba(ICON_RGBA.to_vec(), 64, 64).ok());

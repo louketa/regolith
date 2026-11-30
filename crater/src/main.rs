@@ -22,6 +22,7 @@ mod settings_ui;
 mod shell;
 mod shell_ui;
 mod slide;
+mod prospect_ui;
 mod ssh_ui;
 mod start_ui;
 mod themes;
@@ -72,6 +73,7 @@ fn start_screen(key: &str) -> (Tab, Option<mod_gpu::Tab>) {
         "gpu" => (Tab::Modos, Some(mod_gpu::Tab::Gpu)),
         "daily" => (Tab::Daily, None),
         "ssh" => (Tab::Ssh, None),
+        "prospeccao" => (Tab::Prospect, None),
         "calc" => (Tab::Calc, None),
         _ => (Tab::Start, None),
     }
@@ -99,6 +101,7 @@ fn main() -> anyhow::Result<()> {
             "sistemas" => (tab, tab_given) = (Tab::Systems, true),
             "agentes" | "agents" | "smith" => (tab, tab_given) = (Tab::Smith, true),
             "ssh" => (tab, tab_given) = (Tab::Ssh, true),
+            "prospeccao" => (tab, tab_given) = (Tab::Prospect, true),
             "daily" => (tab, tab_given) = (Tab::Daily, true),
             "calc" | "calculadora" => (tab, tab_given) = (Tab::Calc, true),
             "gpu" => (tab, modo_section, tab_given) = (Tab::Modos, Some(mod_gpu::Tab::Gpu), true),

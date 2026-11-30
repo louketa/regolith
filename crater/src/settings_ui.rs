@@ -9,7 +9,7 @@ use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
-use regolith_core::settings::{SCREENS, Settings};
+use regolith_core::settings::{SCREENS, Settings, TABS};
 
 /// Linhas editáveis, na ordem da tela: `(rótulo, explicação)`. A última (Zebar) só existe no WSL com o Zebar instalado.
 pub const ROWS: [(&str, &str); 4] = [
@@ -132,6 +132,28 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
             Span::styled(if on { "▌ " } else { "  " }, Style::default().fg(th.accent)),
             Span::styled(format!("{:<44}", format!("{indent}{label}")), style),
             Span::styled(value, Style::default().fg(color)),
+        ]));
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        "  ABAS (espaço mostra/oculta, J/K reordena)",
+        Style::default().fg(th.accent).add_modifier(Modifier::BOLD),
+    )));
+    let tabs_at = base + app.hide_targets().len();
+    for (i, key) in app.settings.tab_order().into_iter().enumerate() {
+        let on = tabs_at + i == app.settings_sel;
+        if on {
+            selected_line = lines.len();
+        }
+        let label = TABS.iter().find(|t| t.0 == key).map_or(key, |t| t.1);
+        let hidden = app.settings.tab_hidden(key);
+        lines.push(Line::from(vec![
+            Span::styled(if on { "▌ " } else { "  " }, Style::default().fg(th.accent)),
+            Span::raw(format!("{label:<44}")),
+            Span::styled(
+                if hidden { "oculta" } else { "visível" },
+                Style::default().fg(if hidden { th.muted } else { th.ok }),
+            ),
         ]));
     }
     lines.push(Line::from(""));

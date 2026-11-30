@@ -517,3 +517,29 @@ table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: co
 .ps-who { font-size: 13px; line-height: 1.5; margin-bottom: 14px; }
 .ps-hint { margin-top: 14px; color: var(--dim); font-size: 12.5px; display: flex; align-items: center; gap: 4px; }
 .ps-trans div { white-space: pre; }
+
+/* ---------- PROSPECÇÃO ---------- */
+.pr { display: flex; flex-direction: column; gap: 14px; }
+.pr .page-head { margin-bottom: 4px; }
+.pr-step { display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; }
+.pr-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.pr-who button, .pr-pill { border: 1px solid var(--stroke); background: color-mix(in srgb, var(--fg) 5%, transparent); transition: .2s var(--ease); }
+.pr-who button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 13px; }
+.pr-who span, .pr-name span { color: var(--dim); font-size: 12.5px; }
+.pr-who button.on, .pr-pill.on { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 18%, transparent); }
+.pr-pill { padding: 6px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 600; }
+.pr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pr-input { padding: 7px 11px; border-radius: 10px; border: 1px solid var(--stroke); background: color-mix(in srgb, var(--bg-deep) 55%, transparent); }
+.pr-tabs { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.pr-queues, .pr-list { display: flex; flex-direction: column; gap: 8px; }
+.pr-actions { position: sticky; top: 0; z-index: 5; padding: 8px 12px; border-radius: 13px; background: var(--bg-alt); border: 1px solid var(--stroke); }
+.pr-actions:empty { display: none; }
+.pr-all { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; cursor: pointer; }
+.pr-queue, .pr-lead { padding: 12px 14px; flex-shrink: 0; }
+.pr-queue, .pr-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pr-lead { cursor: pointer; }
+.pr-name { display: flex; flex-direction: column; flex: 1; min-width: 180px; }
+.pr-more { margin: 10px 0 0 26px; font-size: 12.5px; line-height: 1.7; user-select: text; overflow-wrap: anywhere; }
+.pr-log { padding: 10px 14px; flex-shrink: 0; }
+.pr-log summary { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-last { font-size: 11.5px; color: var(--dim); }

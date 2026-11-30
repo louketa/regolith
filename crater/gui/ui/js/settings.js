@@ -117,8 +117,21 @@
         sync();
         g3.append(card3);
 
+        // abas do trilho (e da faixa do TUI): mostrar, ocultar e reordenar
+        const g4 = h('div', { class: 'set-group rise', style: { animationDelay: '165ms' } }, h('div', { class: 'eyebrow' }, 'Abas (mostrar, ocultar e reordenar)'));
+        const card4 = h('div', { class: 'set-card' });
+        const move = async (alvo, delta) => { try { await saveShared('mover_aba', { alvo, delta }); build(); } catch (e) { R.toast(e.message, 'err'); } };
+        for (const k of shared.order) {
+          const label = (shared.tabs.find((t) => t.key === k) || {}).label || k;
+          const sw = toggle(() => !shared.values.abas_ocultas.includes(k), (v) => saveShared('aba', { alvo: k, oculto: !v }));
+          card4.append(row('list', label, k, h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+            h('button', { class: 'btn sm', title: 'subir', onclick: () => move(k, -1) }, '↑'),
+            h('button', { class: 'btn sm', title: 'descer', onclick: () => move(k, 1) }, '↓'), sw)));
+        }
+        g4.append(card4);
+
         const foot = h('div', { class: 'set-foot rise', style: { animationDelay: '180ms' } }, `Arquivo compartilhado: ${shared.file}`);
-        root.replaceChildren(head, g1, g3, g2, foot);
+        root.replaceChildren(head, g1, g4, g3, g2, foot);
         refreshHost();
       }
 

@@ -47,6 +47,8 @@ pub enum Tab {
     Smith,
     /// Connections of `ssh.toml`; Enter opens one in an embedded session.
     Ssh,
+    /// Leads, aprovação e disparo (recurso `prospeccao`).
+    Prospect,
     /// The daily: commits and work items since the last workday, written up by `claude -p`.
     Daily,
     /// Not in the tab strip: opened with `K`, owns every key (letters are the expression), `Esc` goes back to Início.
@@ -175,6 +177,7 @@ pub struct App {
     pub themes: Themes,
     pub bots: BotsTab,
     pub ssh: SshTab,
+    pub prospect: crate::prospect_ui::ProspectTab,
     pub daily: DailyTab,
     pub calc: CalcTab,
     /// Command palette (`/`, Ctrl+P) while it is open.
@@ -335,6 +338,7 @@ impl App {
             themes: Themes::new(),
             bots,
             ssh: SshTab::default(),
+            prospect: Default::default(),
             daily: DailyTab::default(),
             calc: CalcTab::default(),
             palette: None,
@@ -405,15 +409,26 @@ impl App {
         // MODOS is always listed; outside WSL it only shows the 404 card (no daemon there)
         // the themes screen is a shortcut (`t`), Início is hidden (`H` goes back to it) and the calculator is a
         // shortcut too (`K`; it owns `[` and `]`, so it could not be left through the cycle): none of them is a tab
-        self.tabs = [
-            Tab::Home,
-            Tab::Systems,
-            Tab::Daily,
-            Tab::Smith,
-            Tab::Modos,
-            Tab::Ssh,
-        ]
-        .into_iter()
+        let mut fixed = vec![
+            (Tab::Home, "wtf"),
+            (Tab::Systems, "sistemas"),
+            (Tab::Daily, "daily"),
+            (Tab::Smith, "smith"),
+            (Tab::Modos, "gpu"),
+            (Tab::Ssh, "ssh"),
+        ];
+        if self.settings.has(regolith_core::prospect::FEATURE) {
+            fixed.push((Tab::Prospect, "prospeccao"));
+        }
+        // abas escondidas saem da faixa; a ordem escolhida (se houver) vence a padrão
+        fixed.retain(|(_, k)| !self.settings.tab_hidden(k));
+        if !self.settings.abas_ordem.is_empty() {
+            let order = self.settings.tab_order();
+            fixed.sort_by_key(|(_, k)| order.iter().position(|o| o == k));
+        }
+        self.tabs = fixed
+            .into_iter()
+            .map(|(t, _)| t)
         .chain((0..self.dyn_tabs.len()).map(Tab::Dynamic))
         .chain((0..self.sessions.len()).map(Tab::Session))
         .collect();
@@ -452,7 +467,7 @@ impl App {
     /// The Bots panel (under the systems list) has the keyboard.
     /// The Bots panel exists: there is a bots config, or the `bots` feature is on.
     pub fn bots_on(&self) -> bool {
-        self.bots_configured || self.settings.has("bots")
+        !self.settings.tab_hidden("bots") && (self.bots_configured || self.settings.has("bots"))
     }
 
     pub fn in_bots(&self) -> bool {
@@ -473,6 +488,7 @@ impl App {
             Tab::Themes => "TEMAS".into(),
             Tab::Smith => "MR SMITH".into(),
             Tab::Ssh => "SSH".into(),
+            Tab::Prospect => "PROSPECÇÃO".into(),
             Tab::Daily => "DAILY".into(),
             Tab::Calc => "CALC".into(),
             Tab::Settings => "CONFIG".into(),
@@ -497,6 +513,9 @@ impl App {
         }
         self.tab = tab;
         self.notice = None;
+        if tab == Tab::Prospect {
+            self.prospect.reload(home_dir());
+        }
         self.dyn_tabs.iter_mut().for_each(|t| t.confirm = None);
         self.bots.confirm = None;
         // away from the modo tab the QWEN poll goes back to slow
@@ -548,15 +567,26 @@ impl App {
     fn settings_key(&mut self, key: KeyEvent) {
         let ctrl_c =
             key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
-        let n = crate::settings_ui::row_count(self.settings_zebar.is_some())
+        let tabs_at = crate::settings_ui::row_count(self.settings_zebar.is_some())
             + self.hide_targets().len();
+        let n = tabs_at + regolith_core::settings::TABS.len();
         let mut step = 0i32;
         match key.code {
             _ if ctrl_c => self.quit = true,
             KeyCode::Esc | KeyCode::Char('q' | ',' | 'O') => {
                 self.set_tab(self.settings_from);
                 self.apply_hidden();
+                self.rebuild_tabs();
                 self.quit |= self.quit_on_settings_close;
+            }
+            // J/K sobem e descem a aba sob o cursor
+            KeyCode::Char(c @ ('J' | 'K')) if self.settings_sel >= tabs_at => {
+                let delta: isize = if c == 'J' { 1 } else { -1 };
+                let key = self.settings.tab_order()[self.settings_sel - tabs_at];
+                self.settings.move_tab(key, delta);
+                let now = self.settings.tab_order().iter().position(|k| *k == key);
+                self.settings_sel = tabs_at + now.unwrap_or(0);
+                self.save_settings();
             }
             KeyCode::Char('j') | KeyCode::Down => self.settings_sel = (self.settings_sel + 1) % n,
             KeyCode::Char('k') | KeyCode::Up => self.settings_sel = (self.settings_sel + n - 1) % n,
@@ -566,6 +596,15 @@ impl App {
         }
         if step != 0 {
             self.change_setting(step);
+        }
+    }
+
+    fn save_settings(&mut self) {
+        if let Some(file) = &self.settings_file {
+            self.settings_status = Some(match self.settings.save(file) {
+                Ok(()) => ("salvo".into(), true),
+                Err(e) => (format!("não consegui salvar: {e:#}"), false),
+            });
         }
     }
 
@@ -593,7 +632,12 @@ impl App {
             return;
         }
         let base = crate::settings_ui::row_count(self.settings_zebar.is_some());
+        let tabs_at = base + self.hide_targets().len();
         match self.settings_sel {
+            i if i >= tabs_at => {
+                let key = self.settings.tab_order()[i - tabs_at];
+                self.settings.toggle_tab(key);
+            }
             0 => self.settings.animacoes = !self.settings.animacoes,
             1 => self.settings.cycle_inicio(step),
             2 => self.settings.mini = !self.settings.mini,
@@ -1196,6 +1240,7 @@ impl App {
     fn jump_keys_free(&self, key: char) -> bool {
         match self.tab {
             Tab::Themes | Tab::Session(_) | Tab::Calc | Tab::Settings => false,
+            Tab::Prospect => !self.prospect.editing,
             Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily => true,
             Tab::Modos => matches!(self.modo.popup, Popup::None),
             Tab::Dynamic(i) => self.dyn_free_key(i, key),
@@ -1557,6 +1602,7 @@ impl App {
 
     /// Optional features (`recursos` of the settings) that are off leave the screen.
     pub fn apply_features(&mut self) {
+        self.rebuild_tabs();
         if !self.settings.has(mod_gpu::app::PSTATES_FEATURE) {
             self.modo.hide_section(ModoTab::Pstates);
         }
@@ -1697,6 +1743,9 @@ impl App {
             return;
         }
         self.last_refresh = Instant::now();
+        if self.tab == Tab::Prospect {
+            self.prospect.reload(home_dir());
+        }
         {
             let mut busy = self.refreshing.lock().unwrap_or_else(|e| e.into_inner());
             if *busy {
@@ -1803,6 +1852,10 @@ impl App {
             self.help = true;
             return;
         }
+        if self.tab == Tab::Prospect && self.prospect.editing {
+            self.prospect.on_key(key);
+            return;
+        }
         if self.tab == Tab::Settings {
             self.settings_key(key);
             return;
@@ -1880,6 +1933,14 @@ impl App {
         }
         if self.tab == Tab::Daily {
             self.daily_key(key);
+            return;
+        }
+        if self.tab == Tab::Prospect {
+            if key.code == KeyCode::Char('q') || ctrl_c {
+                self.quit = true;
+            } else {
+                self.prospect.on_key(key);
+            }
             return;
         }
         if let Tab::Dynamic(i) = self.tab {

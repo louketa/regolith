@@ -8,5 +8,6 @@ pub mod daily_src;
 pub mod home_cfg;
 pub mod home_src;
 pub mod inspect;
+pub mod prospect;
 pub mod settings;
 pub mod ssh_tab;
