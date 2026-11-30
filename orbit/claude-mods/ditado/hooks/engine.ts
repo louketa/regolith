@@ -254,34 +254,60 @@ export function apply(draft: string, words: Words, previous?: string, at = draft
   return { text: whole(), cursor: cursor ?? head.length }
 }
 
-const HELP: [Exclude<keyof Words, 'espera'> | 'next', string][] = [
-  ['topico', '+ número: abre o tópico (1->)'],
-  ['subtopico', '+ letra: abre o subtópico (1.A->)'],
-  ['next', '+ tópico ou item: conta sozinho'],
-  ['quebra', 'quebra a linha'],
-  ['apagarPalavra', 'apaga a última palavra'],
-  ['apagarLinha', 'apaga a última frase ou tópico'],
-  ['apagarTudo', 'limpa a caixa'],
-  ['desfazer', 'desfaz o último comando'],
-  ['aspas', 'põe entre aspas o que vem até a próxima pontuação'],
-  ['parenteses', 'o mesmo, entre parênteses'],
-  ['colchetes', 'o mesmo, entre colchetes'],
-  ['destaque', 'o mesmo, entre crases (destaque de código)'],
-  ['interrogacao', 'escreve ?'],
-  ['exclamacao', 'escreve !'],
-  ['virgula', 'escreve ,'],
-  ['esquerda', 'cursor um caractere para a esquerda'],
-  ['direita', 'cursor um caractere para a direita'],
-  ['inicio', 'cursor no começo'],
-  ['fim', 'cursor no fim'],
-]
+export type Session = { text: string; cursor: number; previous: string; isRecording: boolean }
+export type Keys = { gravar: string; enviar: string }
+export type Heard = Session & { did: string; send?: string }
 
-// The list of reserved words, as the person's files have them now.
-export function help(words: Words, heard?: string): string {
-  const lines = HELP.map(([kind, what]) => {
-    const said = kind === 'next' ? ['novo', 'próximo'] : words[kind]
-    return `${said.join(' · ').padEnd(44)} ${what}`
-  })
-  if (heard) lines.push('', `Último ditado, como chegou: «${heard}»`)
-  return lines.join('\n')
+// A phrase lands at the cursor; the commands at its end act at once.
+function type(state: Session, phrase: string, words: Words): Heard {
+  const head = state.text.slice(0, state.cursor)
+  const tail = state.text.slice(state.cursor)
+  const typed = head + (head && !/\s$/.test(head) ? ' ' : '') + phrase
+  const draft = typed + (tail && !/^\s/.test(tail) ? ' ' : '') + tail
+  const { actions } = commands(typed, words)
+  const edit = apply(draft, words, state.previous, typed.length)
+  const text = edit ? edit.text : draft
+  const did = actions.length
+    ? `comando: ${actions.join(', ')}`
+    : organize(text, words, true) === text ? 'escrevi' : 'escrevi e organizei'
+  return {
+    text,
+    cursor: edit ? edit.cursor : typed.length,
+    previous: actions.includes('desfazer') ? state.previous : state.text,
+    isRecording: true,
+    did,
+  }
+}
+
+// What follows a trigger such as "record on note", however its words are joined.
+export function afterTrigger(phrase: string, trigger: string): string | undefined {
+  if (!trigger?.trim()) return
+  const words = trigger.trim().split(/[\s-]+/).map(quote).join('[\\s,.-]*')
+  const m = new RegExp(`^\\W*${words}(?![\\p{L}])[\\s,.!;:]*`, 'iu').exec(phrase)
+  return m ? phrase.slice(m[0].length) : undefined
+}
+
+// One phrase of the open microphone: "record" starts, "finish" sends.
+export function hear(state: Session, phrase: string, words: Words, keys: Keys): Heard {
+  let rest = phrase
+  let next: Heard = { ...state, did: '' }
+  if (!state.isRecording) {
+    const start = new RegExp(`^\\W*${quote(keys.gravar)}(?![\\p{L}])[\\s,.!;:]*`, 'iu')
+    if (!start.test(rest)) return { ...next, did: 'ignorei: não está gravando' }
+    next = { ...next, isRecording: true, did: 'comecei a gravar' }
+    rest = rest.replace(start, '')
+  }
+  const send = new RegExp(`[\\s,;]*(?<![\\p{L}])${quote(keys.enviar)}[\\s.!]*$`, 'iu')
+  const isSending = send.test(rest)
+  if (isSending) rest = rest.replace(send, '')
+  if (rest.trim()) next = type(next, rest.trim(), words)
+  if (!isSending) return next
+  return {
+    text: '',
+    cursor: 0,
+    previous: '',
+    isRecording: false,
+    did: 'enviei e parei de gravar',
+    send: next.text ? organize(next.text, words, true) : undefined,
+  }
 }

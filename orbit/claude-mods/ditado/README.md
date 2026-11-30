@@ -26,9 +26,9 @@ para não mexer em frases como "o tópico um do documento". Palavra reservada lo
 em `hooks/engine.ts`; a ligação com o Claude Code, em `hooks/register.tsx`.
 
 `espera` (segundos) é quanto a caixa precisa ficar parada para um comando agir: escrever nela encerra a gravação do
-`/voice`. O atalho `Alt+H` abre o dicionário.
+`/voice`.
 
-`/atalhos` lista todas as palavras e mostra como o último ditado chegou.
+`Alt+H` (no tmux) abre o dicionário num pop-up (`dicionario.py`; textos em `ajuda.json`).
 
 Comandos de duas palavras valem em qualquer lugar. Os de uma (`home`, `end`, `undo`) valem quando ditos sozinhos (depois de uma pausa ou pontuação) e reescrevem a caixa, o que encerra a
 gravação. Fora isso, a caixa não é reescrita (isso

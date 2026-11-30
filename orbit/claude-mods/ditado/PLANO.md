@@ -8,14 +8,14 @@ inglês quando fizer sentido.
 - Ditado em tópicos, quebras, pontuação, símbolos, apagar, desfazer, home/end e setas (`ditado`); `Alt+H` lista tudo.
 - Protótipo na placa de vídeo (`ouvido`, só PC pessoal) e playground (`ouvido/treino.sh`).
 
-## Agora: ligar o `ouvido` ao Claude Code
-O comportamento do playground (`ouvido/treino.sh`) foi aprovado: a integração mantém exatamente o mesmo (`record`,
-comandos agindo a cada pausa, `finish`).
+- `/ouvir`: o microfone da placa escreve na caixa do Claude (`record` / `finish`), igual ao playground.
+- `record on note`: anota num `.txt` e abre no Bloco de Notas, sem gastar token.
+- Ajustes e palavras editáveis no hub (TUI e GUI): Criar > Voz e Palavras.
 
-## Passos
-1. O mod inicia o `ouvido` e escreve na caixa; o microfone passa a ser nosso.
-2. Sempre ouvindo, só no computador: `record` começa, `finish` envia; indicador visível e uma tecla para desligar.
-3. Comandos agem na hora; o `ouvido` ignora a própria voz de resposta.
+## Agora
+- Usar no dia a dia e ajustar o que não pegar.
+- Nota aparecendo ao vivo dentro do Bloco de Notas (hoje ele abre no fim: não recarrega sozinho).
+- Uma palavra para desligar o microfone; um só ouvinte entre o Claude e o playground.
 
 ## Ideias na fila
 - Mais teclas por voz: palavra à esquerda/direita, selecionar, copiar e colar.

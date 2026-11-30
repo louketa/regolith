@@ -1,0 +1,24 @@
+{
+  "novo": ["novo", "próximo"],
+  "linhas": [
+    ["topico", "+ número: abre o tópico (1->)"],
+    ["subtopico", "+ letra: abre o subtópico (1.A->)"],
+    ["next", "+ tópico ou item: conta sozinho"],
+    ["quebra", "quebra a linha"],
+    ["apagarPalavra", "apaga a última palavra"],
+    ["apagarLinha", "apaga a última frase ou tópico"],
+    ["apagarTudo", "limpa a caixa"],
+    ["desfazer", "desfaz o último comando"],
+    ["aspas", "põe entre aspas o que vem até a próxima pontuação"],
+    ["parenteses", "o mesmo, entre parênteses"],
+    ["colchetes", "o mesmo, entre colchetes"],
+    ["destaque", "o mesmo, entre crases (destaque de código)"],
+    ["interrogacao", "escreve ?"],
+    ["exclamacao", "escreve !"],
+    ["virgula", "escreve ,"],
+    ["esquerda", "cursor um caractere para a esquerda"],
+    ["direita", "cursor um caractere para a direita"],
+    ["inicio", "cursor no começo"],
+    ["fim", "cursor no fim"]
+  ]
+}

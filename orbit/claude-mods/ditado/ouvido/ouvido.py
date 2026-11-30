@@ -4,8 +4,11 @@ Nada vai para o disco nem para a rede: o áudio fica na memória e é descartado
 """
 
 import argparse
+import fcntl
 import json
+import os
 import pathlib
+import signal
 import subprocess
 import sys
 import time
@@ -56,6 +59,23 @@ def decode(path):
     return np.frombuffer(raw, np.int16).astype(np.float32) / 32768
 
 
+def claude_is_speaking():
+    """O mod `voz` segura esta trava enquanto toca: sem isso o microfone ouviria o próprio Claude."""
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "claude-voz.lock")
+    try:
+        lock = os.open(path, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        return False
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(lock)
+
+
 def listen(model, cfg):
     mic = subprocess.Popen(
         ["parec", "--format=s16le", f"--rate={RATE}", "--channels=1", "--latency-msec=100"],
@@ -69,6 +89,9 @@ def listen(model, cfg):
             if len(raw) < BLOCK * 2:
                 sys.exit("o microfone parou de responder")
             block = np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+            if claude_is_speaking():
+                phrase, before, speaking = [], [], False
+                continue
             loud = float(np.sqrt(np.mean(block**2))) > cfg["limiar"]
             quiet = 0.0 if loud else quiet + BLOCK / RATE
             if loud and not speaking:
@@ -93,8 +116,14 @@ def listen(model, cfg):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arquivo", help="transcreve um arquivo de áudio em vez do microfone")
+    parser.add_argument("--marca", help="só para achar e encerrar este processo")
     parser.add_argument("--silencio", type=float, help="segundos calado até desligar")
     args = parser.parse_args()
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)  # encerra o parec junto
     cfg = config()
     if args.silencio:
         cfg["silencioDesliga"] = args.silencio

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { apply, help, organize } from './hooks/engine'
+import { apply, hear, organize } from './hooks/engine'
 
 const words = { topico: ['tópico'], subtopico: ['subtópico', 'item', 'letra'], quebra: ['breakline', 'break line'], inicio: ['home'], fim: ['end'],
   artigos: ['o', 'a', 'um'], apagarPalavra: ['delete word'], apagarLinha: ['delete line'], apagarTudo: ['delete all'], desfazer: ['undo'],
@@ -115,12 +115,6 @@ test('two-word commands fire without punctuation, however they are written', asy
   expect(apply('até o fim do front end', words)).toBeUndefined()
 })
 
-test('the help lists every reserved word and what was heard', async () => {
-  const text = help(words, 'delet ol')
-  expect(text).toContain('delete all')
-  expect(text).toContain('«delet ol»')
-})
-
 test('spoken symbols wrap and punctuate', async () => {
   expect(run('Só no meu computador. Entre aspas, WSL.')).toBe('Só no meu computador. "WSL".')
   expect(run('rodar entre parênteses no pessoal, e entre colchetes WSL')).toBe('rodar (no pessoal), e [WSL]')
@@ -132,4 +126,109 @@ test('comma, arrows, and commands in the middle of the box', async () => {
   expect(run('Último prompt aqui. Vírgula. Seguimos')).toBe('Último prompt aqui, Seguimos')
   expect(apply('abc. Arrow left. Arrow left.', words)).toEqual({ text: 'abc.', cursor: 2 })
   expect(apply('um dois delete word três', words, undefined, 'um dois delete word'.length)).toEqual({ text: 'um três', cursor: 2 })
+})
+
+test('record starts, a pause runs the command, finish sends', async () => {
+  const keys = { gravar: 'record', enviar: 'finish' }
+  let state = { text: '', cursor: 0, previous: '', isRecording: false }
+  const say = (phrase: string) => {
+    const next = hear(state, phrase, words, keys)
+    state = next
+    return next
+  }
+  expect(say('conversa solta').text).toBe('')
+  expect(say('Record. Tópico um, corrigir o login hoje.').isRecording).toBe(true)
+  expect(say('Delete word.').text).toBe('Tópico um, corrigir o login')
+  expect(say('Finish.').send).toBe('1-> Corrigir o login.')
+  expect(state.isRecording).toBe(false)
+})
+
+test('the open microphone writes the box and sends on finish', async ($, on) => {
+  let box = { text: '', cursor: 0 }
+  const sent: string[] = []
+  let finished: () => void
+  const done = new Promise<void>(resolve => (finished = resolve))
+  const config = { ...words, gravar: 'record', enviar: 'finish', silencioNoClaude: 900 }
+  on('env.get', () => ({ value: '/home/someone' }))
+  on('fs.read', () => ({ value: JSON.stringify(config) }))
+  on('fs.exists', () => ({ value: true }))
+  on('session.id', () => ({ value: 'abc' }))
+  on('prompt.read', () => ({ value: box }))
+  on('prompt.fill', (_, e) => {
+    box = { text: e.text, cursor: e.cursor ?? e.text.length }
+    return { isFilled: true }
+  })
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    finished()
+    return { text: e.text }
+  })
+  on('process.spawn', async function* () {
+    yield { stream: 'stdout' as const, text: 'Record. Tópico um, login.\nTópico dois, ' }
+    yield { stream: 'stdout' as const, text: 'deploy. Finish.\n' }
+    return { code: 0, signal: null }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+
+  await $.command.run({ command: 'ouvir', args: '' })
+  await done
+  expect(sent).toEqual(['1-> Login.\n2-> Deploy.'])
+})
+
+test('record on note writes a file, opens Notepad and sends nothing', async ($, on) => {
+  const files: string[] = []
+  const ran: string[][] = []
+  let sent = 0
+  let opened: () => void
+  const done = new Promise<void>(resolve => (opened = resolve))
+  const config = { ...words, gravar: 'record', enviar: 'finish', anotar: 'record on note', pastaNotas: '/notas', silencioNoClaude: 900 }
+  on('env.get', () => ({ value: '/home/someone' }))
+  on('fs.read', () => ({ value: JSON.stringify(config) }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.write', (_, e) => {
+    files.push(e.text)
+    return { value: undefined }
+  })
+  on('session.id', () => ({ value: 'abc' }))
+  on('process.run', (_, e) => {
+    ran.push([...e.argv])
+    if (e.argv[0] === 'setsid') opened()
+    return { value: { exitCode: 0, stdout: 'x', stderr: '' } }
+  })
+  on('prompt.submit', (_, e) => {
+    sent++
+    return { text: e.text }
+  })
+  on('process.spawn', async function* () {
+    yield { stream: 'stdout' as const, text: 'Record on-note. Tópico um, leite.\nTópico dois, pão. Finish.\n' }
+    return { code: 0, signal: null }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+
+  await $.command.run({ command: 'ouvir', args: '' })
+  await done
+  expect(files.at(-1)).toBe('1-> Leite.\n2-> Pão.\n')
+  expect(ran.at(-1)?.at(-2)).toBe('/mnt/c/Windows/System32/notepad.exe')
+  expect(sent).toBe(0)
+})
+
+// The spawn itself is checked in a real session: the kit does not stream one opened by a timer.
+test('only an interactive session looks for the microphone switch', async ($, on) => {
+  const clock = mock.clock(on)
+  const ran: string[] = []
+  on('command.register', () => ({ value: { command: 'x' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('env.get', () => ({ value: '/home/someone' }))
+  on('fs.exists', () => ({ value: true }))
+  on('process.run', (_, e) => {
+    ran.push(e.argv[0]!)
+    return { value: { exitCode: 1, stdout: '', stderr: '' } }
+  })
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: false })
+  await clock.advance(2000)
+  expect(ran).toHaveLength(0)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.advance(2000)
+  expect(ran).toEqual(['flock'])
 })

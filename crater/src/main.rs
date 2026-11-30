@@ -173,6 +173,7 @@ fn main() -> anyhow::Result<()> {
     let mut app = App::new(loaded.services, tab, loaded.manifests);
     app.settings = settings;
     app.settings_file = Some(settings_file);
+    app.mic_home = Some(home.clone());
     app.groups = regolith_core::groups::Groups::load(&home);
     app.reloader = Some(Box::new(load));
     app.select_start_group();

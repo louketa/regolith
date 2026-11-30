@@ -47,7 +47,7 @@
       function blank() {
         id = null;
         dirty = false;
-        form.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, kind.label), h('div', {}, kind.help), h('div', {}, kind.create ? 'Escolha um item ao lado ou crie um novo.' : 'Escolha um arquivo ao lado.')));
+        form.replaceChildren(h('div', { class: 'empty' }, h('h2', {}, kind.label), h('div', {}, kind.help), h('div', {}, kind.create ? 'Escolha um item ao lado ou crie um novo.' : 'Escolha um item ao lado.')));
       }
 
       function drawList() {

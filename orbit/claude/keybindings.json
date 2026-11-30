@@ -6,8 +6,8 @@
       "context": "Chat",
       "bindings": {
         "ctrl+q": "voice:pushToTalk",
-        "meta+h": "command:atalhos",
-        "meta+s": "command:quieto"
+        "meta+s": "command:quieto",
+        "meta+r": "command:ouvir"
       }
     }
   ]

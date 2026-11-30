@@ -207,7 +207,7 @@ const FILE_FIELDS: &[Field] = &[f(
     "só salva se o arquivo continuar válido",
 )];
 
-pub const KINDS: [Kind; 6] = [
+pub const KINDS: [Kind; 8] = [
     Kind {
         id: "grupos",
         label: "Grupos",
@@ -247,6 +247,22 @@ pub const KINDS: [Kind; 6] = [
         create: true,
         ordered: false,
         fields: SSH_FIELDS,
+    },
+    Kind {
+        id: "voz",
+        label: "Voz",
+        help: "voz das respostas, ditado e microfone dos mods do Claude",
+        create: false,
+        ordered: false,
+        fields: crate::voz_conf::SETTINGS_FIELDS,
+    },
+    Kind {
+        id: "palavras",
+        label: "Palavras",
+        help: "o que falar para apagar, mover, pontuar e organizar",
+        create: false,
+        ordered: false,
+        fields: crate::voz_conf::WORDS_FIELDS,
     },
     Kind {
         id: "arquivos",
@@ -412,15 +428,18 @@ fn read_doc(file: &Path) -> anyhow::Result<DocumentMut> {
 }
 
 /// Grava ao lado e renomeia, guardando a versão anterior em `.bak`; um link continua sendo link.
-fn write(file: &Path, text: &str) -> anyhow::Result<()> {
+pub(crate) fn write(file: &Path, text: &str) -> anyhow::Result<()> {
     let real = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
     if let Some(dir) = real.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("criando {}", dir.display()))?;
     }
+    let ext = real
+        .extension()
+        .map_or("toml".into(), |e| e.to_string_lossy());
     if real.exists() {
-        let _ = std::fs::copy(&real, real.with_extension("toml.bak"));
+        let _ = std::fs::copy(&real, real.with_extension(format!("{ext}.bak")));
     }
-    let tmp = real.with_extension("toml.tmp");
+    let tmp = real.with_extension(format!("{ext}.tmp"));
     std::fs::write(&tmp, text).with_context(|| format!("gravando {}", tmp.display()))?;
     std::fs::rename(&tmp, &real).with_context(|| format!("gravando {}", real.display()))
 }
@@ -597,6 +616,10 @@ pub fn list(home: &Path, kind_id: &str) -> anyhow::Result<Vec<Entry>> {
         mode: String::new(),
     };
     Ok(match kind(kind_id)?.id {
+        k @ ("voz" | "palavras") => {
+            let (id, label) = crate::voz_conf::item(k);
+            vec![entry(id.into(), label, String::new())]
+        }
         "grupos" => {
             let all = systems(home);
             product_names(home)
@@ -715,6 +738,9 @@ pub fn get(home: &Path, kind_id: &str, id: &str) -> anyhow::Result<Map<String, V
         return Ok(Map::new());
     }
     let missing = || anyhow::anyhow!("item não encontrado: {id}");
+    if matches!(k.id, "voz" | "palavras") {
+        return crate::voz_conf::get(home, k.id);
+    }
     Ok(match k.id {
         "grupos" => {
             if !product_names(home).iter().any(|n| n == id) {
@@ -919,6 +945,10 @@ pub fn save(
     values: &Map<String, Value>,
 ) -> anyhow::Result<String> {
     let k = kind(kind_id)?;
+    if matches!(k.id, "voz" | "palavras") {
+        crate::voz_conf::save(home, k.id, values)?;
+        return Ok(crate::voz_conf::item(k.id).0.to_string());
+    }
     match k.id {
         "grupos" => {
             let name = text_of(values, "nome");

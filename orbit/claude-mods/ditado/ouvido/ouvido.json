@@ -4,7 +4,10 @@
   "silencioFimDaFrase": 0.8,
   "silencioDesliga": 60,
   "limiar": 0.012,
-  "exemplo": "Record. Tópico 1, corrigir o deploy, vírgula. Subtópico A, fazer o merge. Breakline. Revisar o pull request e o build do frontend, entre aspas, Vuex. Arrow left. Delete word. Finish.",
+  "exemplo": "Record on note. Record. Tópico 1, corrigir o deploy, vírgula. Subtópico A, fazer o merge. Breakline. Revisar o pull request e o build do frontend, entre aspas, Vuex. Arrow left. Delete word. Finish.",
   "gravar": "record",
-  "enviar": "finish"
+  "enviar": "finish",
+  "silencioNoClaude": 900,
+  "anotar": "record on note",
+  "pastaNotas": ""
 }

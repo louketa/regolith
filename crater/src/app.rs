@@ -200,9 +200,13 @@ pub struct App {
     pub settings: regolith_core::settings::Settings,
     /// Where the settings are saved; `None` = do not write (tests).
     pub settings_file: Option<std::path::PathBuf>,
+    /// Home onde procurar as marcas do microfone; `None` (testes) esconde a linha.
+    pub mic_home: Option<std::path::PathBuf>,
     pub settings_sel: usize,
     /// Zebar (sidebar do Windows), when it exists on this machine: `(ligado, rodando agora)`. Read when CONFIG opens.
     pub settings_zebar: Option<(bool, bool)>,
+    /// Microfone sempre ligado; `None` onde o motor na placa não foi instalado.
+    pub settings_mic: Option<bool>,
     pub settings_status: Option<(String, bool)>,
     /// Opened by `hub config`: leaving CONFIG leaves the hub.
     quit_on_settings_close: bool,
@@ -366,8 +370,10 @@ impl App {
             themes_from: Tab::Start,
             settings: Default::default(),
             settings_file: None,
+            mic_home: None,
             settings_sel: 0,
             settings_zebar: None,
+            settings_mic: None,
             settings_status: None,
             quit_on_settings_close: false,
             settings_from: Tab::Start,
@@ -610,6 +616,7 @@ impl App {
             }
             self.settings_status = None;
             self.settings_sel = 0;
+            self.settings_mic = self.mic_home.as_deref().and_then(regolith_core::voz_conf::mic);
             self.settings_zebar = mod_gpu::winpath::zebar_installed().then(|| {
                 (
                     mod_gpu::winpath::zebar_enabled(),
@@ -618,6 +625,10 @@ impl App {
             });
             self.set_tab(Tab::Settings);
         }
+    }
+
+    pub fn settings_rows(&self) -> Vec<crate::settings_ui::Row> {
+        crate::settings_ui::rows(self.settings_zebar.is_some(), self.settings_mic.is_some())
     }
 
     pub fn open_settings_only(&mut self) {
@@ -637,8 +648,7 @@ impl App {
     fn settings_key(&mut self, key: KeyEvent) {
         let ctrl_c =
             key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
-        let tabs_at = crate::settings_ui::row_count(self.settings_zebar.is_some())
-            + self.hide_targets().len();
+        let tabs_at = self.settings_rows().len() + self.hide_targets().len();
         let n = tabs_at + regolith_core::settings::TABS.len();
         let mut step = 0i32;
         match key.code {
@@ -680,7 +690,35 @@ impl App {
 
     /// Changes the highlighted setting and saves the file (a broken disk shows on the status line, nothing else breaks).
     fn change_setting(&mut self, step: i32) {
-        if self.settings_sel == 3 && self.settings_zebar.is_some() {
+        use crate::settings_ui::Row;
+        let row = self.settings_rows().get(self.settings_sel).copied();
+        if row == Some(Row::Microfone) {
+            // vale na hora: o mod do Claude confere a marca a cada poucos segundos
+            let on = self.settings_mic != Some(true);
+            let result = self
+                .mic_home
+                .clone()
+                .ok_or_else(|| anyhow::anyhow!("sem pasta pessoal"))
+                .and_then(|home| {
+                    regolith_core::voz_conf::set_mic(&home, on)?;
+                    self.settings_mic = regolith_core::voz_conf::mic(&home);
+                    Ok(())
+                });
+            self.settings_status = Some(match result {
+                Ok(()) => (
+                    if on {
+                        "Microfone sempre ligado"
+                    } else {
+                        "Microfone só com /ouvir"
+                    }
+                    .into(),
+                    true,
+                ),
+                Err(e) => (format!("Microfone: {e:#}"), false),
+            });
+            return;
+        }
+        if row == Some(Row::Zebar) {
             // Zebar: acts on Windows right away (no settings.toml involved)
             let on = !self.settings_zebar.is_some_and(|(on, _)| on);
             self.settings_status = Some(match mod_gpu::winpath::set_zebar(on) {
@@ -701,16 +739,16 @@ impl App {
             ));
             return;
         }
-        let base = crate::settings_ui::row_count(self.settings_zebar.is_some());
+        let base = self.settings_rows().len();
         let tabs_at = base + self.hide_targets().len();
         match self.settings_sel {
             i if i >= tabs_at => {
                 let key = self.settings.tab_order()[i - tabs_at];
                 self.settings.toggle_tab(key);
             }
-            0 => self.settings.animacoes = !self.settings.animacoes,
-            1 => self.settings.cycle_inicio(step),
-            2 => self.settings.mini = !self.settings.mini,
+            _ if row == Some(Row::Animacoes) => self.settings.animacoes = !self.settings.animacoes,
+            _ if row == Some(Row::Inicio) => self.settings.cycle_inicio(step),
+            _ if row == Some(Row::Mini) => self.settings.mini = !self.settings.mini,
             i => {
                 let Some((target, _)) = self.hide_targets().into_iter().nth(i - base) else {
                     return;
@@ -726,7 +764,7 @@ impl App {
             });
             // painel mini: salvo, liga/desliga já no tmux aberto
             let saved = self.settings_status.as_ref().is_some_and(|s| s.1);
-            if self.settings_sel == 2 && saved {
+            if row == Some(Row::Mini) && saved {
                 let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
                 let res = home
                     .ok_or_else(|| anyhow::anyhow!("sem HOME"))

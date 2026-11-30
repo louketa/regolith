@@ -35,6 +35,7 @@ h "TMUX (prefixo = Ctrl+Space)"
 k "prefixo h / H" "abre o hub (H = abre outro novo)"
 k "prefixo \" / %" "divide horizontal / vertical"
 k "prefixo T" "troca o tema"
+k "Alt+H" "dicionario do ditado"
 
 h "WEZTERM"
 k "Ctrl+Shift+T" "nova aba (tmux)"

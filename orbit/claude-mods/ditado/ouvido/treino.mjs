@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
-import { apply, commands, organize } from '../hooks/engine.ts'
+import { hear, organize } from '../hooks/engine.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const read = path => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {})
@@ -51,51 +51,16 @@ function draw() {
   process.stdout.write(`${process.stdout.isTTY ? '\x1b[2J\x1b[H' : '\n'}${lines.join('\n')}\n`)
 }
 
-const escape = word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const startWord = new RegExp(`^\\W*${escape(config.gravar)}(?![\\p{L}])[\\s,.!;:]*`, 'iu')
-const sendWord = new RegExp(`[\\s,;]*(?<![\\p{L}])${escape(config.enviar)}[\\s.!]*$`, 'iu')
-
-// Uma frase entra onde está o cursor; os comandos no fim dela agem na hora.
-function type(phrase) {
-  const head = text.slice(0, cursor)
-  const tail = text.slice(cursor)
-  const typed = head + (head && !/\s$/.test(head) ? ' ' : '') + phrase
-  const draft = typed + (tail && !/^\s/.test(tail) ? ' ' : '') + tail
-  const { actions } = commands(typed, words)
-  const edit = apply(draft, words, previous, typed.length)
-  if (!actions.includes('desfazer')) previous = text
-  text = edit ? edit.text : draft
-  cursor = edit ? edit.cursor : typed.length
-  did = edit ? `comando: ${actions.join(', ')}` : organize(text, words, true) === text ? 'escrevi' : 'escrevi e organizei'
-}
-
-function hear(phrase) {
+function hearPhrase(phrase) {
   heard = phrase
-  let rest = phrase
-  if (!isRecording) {
-    if (!startWord.test(rest)) {
-      did = 'ignorei: não está gravando'
-      return
-    }
-    isRecording = true
-    did = 'comecei a gravar'
-    rest = rest.replace(startWord, '')
-  }
-  const isSending = sendWord.test(rest)
-  if (isSending) rest = rest.replace(sendWord, '')
-  if (rest.trim()) type(rest.trim())
-  if (isSending) {
-    if (text) sent.push(organize(text, words, true))
-    text = previous = ''
-    cursor = 0
-    isRecording = false
-    did = 'enviei (aqui é só treino) e parei de gravar'
-  }
+  const next = hear({ text, cursor, previous, isRecording }, phrase, words, config)
+  ;({ text, cursor, previous, isRecording, did } = next)
+  if (next.send) sent.push(next.send)
 }
 
 function onPhrase(phrase) {
   if (!phrase.trim()) return
-  hear(phrase.trim())
+  hearPhrase(phrase.trim())
   appendFileSync(log, `${new Date().toISOString()}\t${heard}\t${did}\n`)
   draw()
 }

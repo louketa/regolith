@@ -57,6 +57,7 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
         "prospect_do" => prospect_do(args),
         "settings_set" => settings_set(api, args),
         "zebar_set" => zebar_set(args),
+        "mic_set" => mic_set(args),
         "calc" => calc(api, args),
         "calc_reset" => {
             api.calc.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -676,6 +677,7 @@ fn settings_json(api: &Api) -> Value {
         "screens": regolith_core::settings::SCREENS.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>(),
         "file": regolith_core::settings::path(&home()).display().to_string(),
         "zebar": zebar_json(),
+        "mic": mic_json(),
     })
 }
 
@@ -729,6 +731,21 @@ fn settings_set(api: &Api, args: &Value) -> anyhow::Result<Value> {
         };
     }
     Ok(out)
+}
+
+/// Microfone sempre ligado: só existe onde o motor na placa foi instalado (PC pessoal).
+fn mic_json() -> Value {
+    let state = regolith_core::voz_conf::mic(&home());
+    json!({ "available": state.is_some(), "enabled": state == Some(true) })
+}
+
+fn mic_set(args: &Value) -> anyhow::Result<Value> {
+    let on = args
+        .get("on")
+        .and_then(Value::as_bool)
+        .context("falta 'on'")?;
+    regolith_core::voz_conf::set_mic(&home(), on)?;
+    Ok(mic_json())
 }
 
 /// Interruptor do Zebar (sidebar do Windows): só existe no WSL com o Zebar instalado.

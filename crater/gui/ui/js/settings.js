@@ -13,6 +13,7 @@
       const head = h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Configurações'), h('p', {}, 'o que vale no TUI e na GUI, mais as opções da janela')), h('div', { class: 'grow' }));
       let shared = null;
       let zebar = null;
+      let mic = null;
       let hostSt = R.hostState;
 
       // um interruptor com resposta imediata: vira na hora e volta se o backend recusar
@@ -36,6 +37,7 @@
         shared = d;
         R.applySettings(d.values);
         zebar = d.zebar;
+        mic = d.mic;
         return d;
       };
       const saveHost = (key) => (on) =>
@@ -75,6 +77,10 @@
         if (zebar && zebar.available) {
           const swZ = toggle(() => zebar.enabled, async (v) => { zebar = (await R.rpc('zebar_set', { on: v }, 20000)); R.toast(v ? 'Zebar ligado' : 'Zebar desligado — a barra do Windows voltou', 'ok'); });
           card1.append(row('window', 'Zebar', 'a sidebar do Windows; desligada, a barra de tarefas nativa volta e o regolith lembra a escolha', swZ));
+        }
+        if (mic && mic.available) {
+          const swM = toggle(() => mic.enabled, async (v) => { mic = await R.rpc('mic_set', { on: v }); R.toast(v ? 'Microfone sempre ligado' : 'Microfone só com /ouvir', 'ok'); });
+          card1.append(row('bolt', 'Microfone', 'sempre ouvindo no Claude: record dita, finish envia (usa a placa)', swM));
         }
         g1.append(card1);
 
@@ -155,7 +161,7 @@
         if (shared) first ? build() : refreshHost(); // o estado da janela chegou depois da tela: redesenha com os textos certos
       });
       R.host('host');
-      R.rpc('settings', {}, 25000).then((d) => { shared = d; zebar = d.zebar; R.applySettings(d.values); build(); }).catch((e) => {
+      R.rpc('settings', {}, 25000).then((d) => { shared = d; zebar = d.zebar; mic = d.mic; R.applySettings(d.values); build(); }).catch((e) => {
         root.replaceChildren(head, h('div', { class: 'err' }, e.message));
       });
       root.append(head);

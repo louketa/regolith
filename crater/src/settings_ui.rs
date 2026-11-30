@@ -11,47 +11,74 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use regolith_core::settings::{SCREENS, Settings, TABS};
 
-/// Linhas editáveis, na ordem da tela: `(rótulo, explicação)`. A última (Zebar) só existe no WSL com o Zebar instalado.
-pub const ROWS: [(&str, &str); 4] = [
-    (
-        "Animações",
-        "transições entre telas e movimento da interface",
-    ),
-    (
-        "Tela inicial",
-        "onde o regolith abre (a linha de comando ainda vence)",
-    ),
-    (
-        "Painel mini",
-        "painel lateral nas janelas do tmux; desligado, não volta com o tmux",
-    ),
-    (
-        "Zebar",
-        "sidebar do Windows; desligado, a barra de tarefas nativa volta",
-    ),
-];
+/// Linhas editáveis, na ordem da tela. Zebar e Microfone só existem onde estão instalados.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Row {
+    Animacoes,
+    Inicio,
+    Mini,
+    Zebar,
+    Microfone,
+}
 
-/// Quantas linhas aparecem agora.
-pub fn row_count(zebar: bool) -> usize {
-    if zebar { ROWS.len() } else { ROWS.len() - 1 }
+impl Row {
+    /// `(rótulo, explicação)`.
+    pub fn text(self) -> (&'static str, &'static str) {
+        match self {
+            Row::Animacoes => (
+                "Animações",
+                "transições entre telas e movimento da interface",
+            ),
+            Row::Inicio => (
+                "Tela inicial",
+                "onde o regolith abre (a linha de comando ainda vence)",
+            ),
+            Row::Mini => (
+                "Painel mini",
+                "painel lateral nas janelas do tmux; desligado, não volta com o tmux",
+            ),
+            Row::Zebar => (
+                "Zebar",
+                "sidebar do Windows; desligado, a barra de tarefas nativa volta",
+            ),
+            Row::Microfone => (
+                "Microfone",
+                "sempre ouvindo no Claude: record dita, finish envia (usa a placa)",
+            ),
+        }
+    }
+}
+
+/// As linhas que aparecem agora.
+pub fn rows(zebar: bool, mic: bool) -> Vec<Row> {
+    let mut rows = vec![Row::Animacoes, Row::Inicio, Row::Mini];
+    rows.extend(zebar.then_some(Row::Zebar));
+    rows.extend(mic.then_some(Row::Microfone));
+    rows
 }
 
 /// Texto do valor de uma linha.
-pub fn value(cfg: &Settings, row: usize, zebar: Option<(bool, bool)>) -> String {
+pub fn value(cfg: &Settings, row: Row, zebar: Option<(bool, bool)>, mic: Option<bool>) -> String {
     match row {
-        2 => if cfg.mini { "ligado" } else { "desligado" }.into(),
-        3 => match zebar {
+        Row::Mini => if cfg.mini { "ligado" } else { "desligado" }.into(),
+        Row::Zebar => match zebar {
             Some((true, true)) => "ligado".into(),
             Some((true, false)) => "ligado (fechado agora)".into(),
             _ => "desligado".into(),
         },
-        0 => if cfg.animacoes {
+        Row::Microfone => if mic == Some(true) {
+            "sempre ligado"
+        } else {
+            "só com /ouvir"
+        }
+        .into(),
+        Row::Animacoes => if cfg.animacoes {
             "ligadas"
         } else {
             "desligadas"
         }
         .into(),
-        _ => SCREENS
+        Row::Inicio => SCREENS
             .iter()
             .find(|(k, _)| *k == cfg.inicio)
             .map_or(cfg.inicio.clone(), |(_, l)| (*l).into()),
@@ -68,14 +95,12 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
     .areas(f.area());
     f.render_widget(Paragraph::new(strip(app, th)), strip_area);
 
-    let base = row_count(app.settings_zebar.is_some());
+    let shown = rows(app.settings_zebar.is_some(), app.settings_mic.is_some());
+    let base = shown.len();
     let mut selected_line = 0;
     let mut lines = vec![Line::from("")];
-    for (i, (label, note)) in ROWS
-        .iter()
-        .enumerate()
-        .take(row_count(app.settings_zebar.is_some()))
-    {
+    for (i, row) in shown.into_iter().enumerate() {
+        let (label, note) = row.text();
         let on = i == app.settings_sel;
         if on {
             selected_line = lines.len();
@@ -86,9 +111,13 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
         } else {
             Modifier::empty()
         });
-        let off = (i == 0 && !app.settings.animacoes)
-            || (i == 2 && !app.settings.mini)
-            || (i == 3 && app.settings_zebar == Some((false, false)));
+        let off = match row {
+            Row::Animacoes => !app.settings.animacoes,
+            Row::Mini => !app.settings.mini,
+            Row::Zebar => app.settings_zebar == Some((false, false)),
+            Row::Microfone => app.settings_mic != Some(true),
+            Row::Inicio => false,
+        };
         let val = if off {
             Style::default().fg(th.muted)
         } else {
@@ -98,10 +127,13 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
             Span::styled(marker, Style::default().fg(th.accent)),
             Span::styled(format!("{label:<16}"), name),
             Span::styled(
-                format!("{:<24}", value(&app.settings, i, app.settings_zebar)),
+                format!(
+                    "{:<24}",
+                    value(&app.settings, row, app.settings_zebar, app.settings_mic)
+                ),
                 val,
             ),
-            Span::styled((*note).to_string(), Style::default().fg(th.muted)),
+            Span::styled(note.to_string(), Style::default().fg(th.muted)),
         ]));
         lines.push(Line::from(""));
     }
