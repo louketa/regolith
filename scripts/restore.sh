@@ -61,6 +61,8 @@ if [ -n "$PRIVATE" ]; then
       fi
       mkdir -p "$HOME/$(dirname "$f")" && cp -P "$PRIVATE/home/$f" "$HOME/$f"
       [ -L "$HOME/$f" ] && continue
+      # o tema ativo é desta máquina: a parte que o `theme set` gera volta a ser a de antes do restore
+      [ -f "$HOME/.orbit-backup-$stamp/$f" ] && python3 -I ../scripts/theme-local.py "$f" "$HOME/$f" "$HOME/.orbit-backup-$stamp/$f"
       # a pasta pode estar no NTFS (tudo 777): script com shebang 755, configs do regolith e ssh 600, o resto 644
       case "$f" in
         .config/regolith/*|*ssh*) chmod 600 "$HOME/$f" ;;

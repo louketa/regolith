@@ -89,6 +89,19 @@ if [ -n "$PRIV_OUT" ]; then
       fi
     done < "$PRIVATE/paths.txt"
     find "$PRIV_OUT/home" \( -name '*.bak*' -o -name '*.log' -o -name 'log.txt' -o -name __pycache__ \) -prune -exec rm -rf {} + 2>/dev/null || true
+    # o que é por máquina não sobe por cima do que já está no repo (senão as máquinas brigam a cada sync):
+    # o settings.toml inteiro (só semente de máquina nova) e as partes que o `theme set` gera (theme-local.py)
+    if [ -d "$PRIVATE/.git" ]; then
+      for f in .config/regolith/settings.toml .config/wtf/config.yml .config/pgcli/config; do
+        [ -f "$PRIV_OUT/home/$f" ] || continue
+        repo=$(mktemp)
+        if git -C "$PRIVATE" show "HEAD:home/$f" >"$repo" 2>/dev/null; then
+          if [ "$f" = .config/regolith/settings.toml ]; then cp "$repo" "$PRIV_OUT/home/$f"
+          else python3 -I "$root/scripts/theme-local.py" "$f" "$PRIV_OUT/home/$f" "$repo"; fi
+        fi
+        rm -f "$repo"
+      done
+    fi
   fi
   if [ -f "$PRIVATE/chaves.txt" ]; then
     while IFS= read -r f; do
