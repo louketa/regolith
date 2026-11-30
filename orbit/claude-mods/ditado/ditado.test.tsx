@@ -1,8 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { jump, organize } from './hooks/register'
+import { apply, help, organize } from './hooks/engine'
 
-const words = { topico: ['tópico'], subtopico: ['subtópico', 'item', 'letra'], quebra: ['breakline', 'break line'], inicio: ['home'], fim: ['end'] }
+const words = { topico: ['tópico'], subtopico: ['subtópico', 'item', 'letra'], quebra: ['breakline', 'break line'], inicio: ['home'], fim: ['end'],
+  artigos: ['o', 'a', 'um'], apagarPalavra: ['delete word'], apagarLinha: ['delete line'], apagarTudo: ['delete all'], desfazer: ['undo'],
+  aspas: ['entre aspas'], parenteses: ['entre parênteses'], colchetes: ['entre colchetes'], destaque: ['destacado'],
+  interrogacao: ['ponto de interrogação'], exclamacao: ['ponto de exclamação'], espera: 0.7,
+  virgula: ['vírgula'], esquerda: ['arrow left'], direita: ['arrow right'] }
 const run = (text: string) => organize(text, words)
 
 test('a dictated list becomes numbered topics', async () => {
@@ -63,11 +67,11 @@ test('dictation shows a preview and leaves the box alone', async ($, on) => {
 })
 
 test('home and end are commands only when said on their own', async () => {
-  expect(jump('corrigir o login. Home.', words)).toEqual({ text: 'corrigir o login.', cursor: 0 })
-  expect(jump('corrigir o login, end', words)).toEqual({ text: 'corrigir o login', cursor: 16 })
-  expect(jump('Home', words)).toEqual({ text: '', cursor: 0 })
-  expect(jump('abrir a home', words)).toBeUndefined()
-  expect(jump('a home page', words)).toBeUndefined()
+  expect(apply('corrigir o login. Home.', words)).toEqual({ text: 'corrigir o login.', cursor: 0 })
+  expect(apply('corrigir o login, end', words)).toEqual({ text: 'corrigir o login', cursor: 16 })
+  expect(apply('Home', words)).toEqual({ text: '', cursor: 0 })
+  expect(apply('abrir a home', words)).toBeUndefined()
+  expect(apply('a home page', words)).toBeUndefined()
 })
 
 test('a dictated home moves the cursor after the box settles', async ($, on) => {
@@ -86,4 +90,46 @@ test('a dictated home moves the cursor after the box settles', async ($, on) => 
   expect(filled).toEqual([])
   await clock.advance(800)
   expect(filled).toEqual([{ text: 'login.', cursor: 0 }])
+})
+
+test('reserved words being talked about stay as text', async () => {
+  expect(run('Nós já fizemos o breakline. Estamos testando')).toBe('Nós já fizemos o breakline. Estamos testando')
+  expect(apply('já fizemos o home', words)).toBeUndefined()
+  expect(run('Tópico um, login. Item a breakline celular')).toContain('\n')
+})
+
+test('delete word, line and all, and undo', async () => {
+  expect(apply('corrigir o login hoje. Delete word.', words)?.text).toBe('corrigir o login')
+  expect(apply('um dois três. Delete word. Delete word.', words)?.text).toBe('um')
+  expect(apply('Primeira frase. Segunda frase. Delete line.', words)?.text).toBe('Primeira frase.')
+  expect(apply('tópico um, login, tópico dois, deploy, delete line', words)?.text).toBe('tópico um, login')
+  expect(apply('qualquer coisa. Delete all.', words)?.text).toBe('')
+  expect(apply('um. Undo.', words, 'um dois')?.text).toBe('um dois')
+})
+
+test('two-word commands fire without punctuation, however they are written', async () => {
+  expect(apply('um dois delete all', words)?.text).toBe('')
+  expect(apply('Primeira. segunda frase delete line', words)?.text).toBe('Primeira.')
+  expect(apply('um dois Delete, all.', words)?.text).toBe('')
+  expect(apply('um dois deleteword', words)?.text).toBe('um')
+  expect(apply('até o fim do front end', words)).toBeUndefined()
+})
+
+test('the help lists every reserved word and what was heard', async () => {
+  const text = help(words, 'delet ol')
+  expect(text).toContain('delete all')
+  expect(text).toContain('«delet ol»')
+})
+
+test('spoken symbols wrap and punctuate', async () => {
+  expect(run('Só no meu computador. Entre aspas, WSL.')).toBe('Só no meu computador. "WSL".')
+  expect(run('rodar entre parênteses no pessoal, e entre colchetes WSL')).toBe('rodar (no pessoal), e [WSL]')
+  expect(run('usar destacado git push. Pegou ponto de interrogação')).toBe('usar `git push`. Pegou?')
+  expect(run('o comando é o entre aspas ou entre parênteses')).toBe('o comando é o entre aspas ou entre parênteses')
+})
+
+test('comma, arrows, and commands in the middle of the box', async () => {
+  expect(run('Último prompt aqui. Vírgula. Seguimos')).toBe('Último prompt aqui, Seguimos')
+  expect(apply('abc. Arrow left. Arrow left.', words)).toEqual({ text: 'abc.', cursor: 2 })
+  expect(apply('um dois delete word três', words, undefined, 'um dois delete word'.length)).toEqual({ text: 'um três', cursor: 2 })
 })

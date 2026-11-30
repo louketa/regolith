@@ -121,8 +121,8 @@ print(json.dumps(new,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json
   else
     cp -a "$CL/settings.json" "$HOME/.claude/settings.json"
   fi
-  for f in settings.local.json keybindings.json scripts agents themes; do [ -e "$CL/$f" ] && cp -a "$CL/$f" "$HOME/.claude/"; done
-  for f in settings.json settings.local.json keybindings.json agents themes; do
+  for f in settings.local.json scripts agents themes; do [ -e "$CL/$f" ] && cp -a "$CL/$f" "$HOME/.claude/"; done
+  for f in settings.json settings.local.json agents themes; do
     [ -e "$HOME/.claude/$f" ] || continue
     if [ -e "$HOME/.claude-personal/$f" ] && [ ! -L "$HOME/.claude-personal/$f" ]; then mv "$HOME/.claude-personal/$f" "$HOME/.claude-personal/$f.bak-$stamp"; fi
     ln -sfn "$HOME/.claude/$f" "$HOME/.claude-personal/$f"
@@ -139,6 +139,13 @@ print(json.dumps(new,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json
   done
   echo "claude: configs em ~/.claude (empresa) e ~/.claude-personal (pessoal); faça /login em cada perfil"
 fi
+
+# atalhos do Claude Code: o arquivo é deste repo, os dois perfis só apontam para ele
+for d in "$HOME/.claude" "$HOME/.claude-personal"; do
+  mkdir -p "$d"
+  if [ -f "$d/keybindings.json" ] && [ ! -L "$d/keybindings.json" ]; then mv "$d/keybindings.json" "$d/keybindings.json.bak-$stamp"; fi
+  ln -sfn "$PWD/claude/keybindings.json" "$d/keybindings.json"
+done
 
 # mods do Claude Code deste repo: a pasta de skills carrega sozinha; o link faz o `git pull` já atualizar o mod
 for mod in "$PWD"/claude-mods/*/; do

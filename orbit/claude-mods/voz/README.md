@@ -3,7 +3,7 @@
 Mod do Claude Code que fala: no fim de cada resposta você ouve um resumo curto, em tom de colega.
 
 - `/falar` liga e desliga (a escolha vale para as próximas sessões); `/quieto` corta a fala na hora.
-- Mandar uma mensagem nova também corta a fala.
+- Mandar uma mensagem nova também corta a fala, e `Alt+S` também (atalho em `orbit/claude/keybindings.json`).
 - Enquanto fala, aparece `🔊 falando` com barras animadas acima da caixa de texto (as barras são enfeite, não o volume).
 - Com várias sessões abertas, uma fala de cada vez: as outras esperam a vez.
 - Resposta curta é lida como está. Resposta longa é resumida por um modelo pequeno, o que gasta um pouco da cota.

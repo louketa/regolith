@@ -3,5 +3,20 @@
   "subtopico": ["subtópico", "subtopico", "sub tópico", "sub-tópico", "item", "letra"],
   "quebra": ["breakline", "break line", "break-line", "brake line"],
   "inicio": ["home"],
-  "fim": ["end"]
+  "fim": ["end"],
+  "artigos": ["o", "a", "os", "as", "um", "uma", "do", "da", "no", "na", "esse", "essa", "este", "esta", "pelo", "pela", "palavra", "comando", "the", "ou"],
+  "apagarPalavra": ["delete word"],
+  "apagarLinha": ["delete line"],
+  "apagarTudo": ["delete all"],
+  "desfazer": ["undo"],
+  "aspas": ["entre aspas"],
+  "parenteses": ["entre parênteses", "entre parenteses"],
+  "colchetes": ["entre colchetes", "entre colchete"],
+  "destaque": ["destacado"],
+  "interrogacao": ["ponto de interrogação"],
+  "exclamacao": ["ponto de exclamação"],
+  "espera": 5,
+  "virgula": ["vírgula"],
+  "esquerda": ["arrow left", "seta para a esquerda", "seta para esquerda"],
+  "direita": ["arrow right", "seta para a direita", "seta para direita"]
 }

@@ -16,7 +16,9 @@ pasta de skills dos dois perfis. Hoje: [`cores`](claude-mods/cores/README.md), q
 [`voz`](claude-mods/voz/README.md), que fala um resumo de cada resposta (voz local: `scripts/piper-setup.sh`), e [`ditado`](claude-mods/ditado/README.md), que organiza o texto ditado em tópicos.
 
 Numa máquina nova: `hub-sync`, `scripts/deps.sh`, `scripts/piper-setup.sh` e um Claude Code atualizado. O ditado usa
-`/voice tap` com `Ctrl+Q` (o atalho e os ajustes de voz vêm da pasta privada, com os perfis).
+`/voice tap` com `Ctrl+Q` (os atalhos ficam em `claude/keybindings.json`; os
+ajustes de voz vêm da pasta privada, com os perfis). A transcrição na placa de vídeo é só do PC pessoal:
+[`ditado/ouvido`](claude-mods/ditado/ouvido/README.md).
 
 ## Sistema de temas (`theme`)
 Um tema é **só um arquivo de paleta** (`home/.config/theme/palettes/<nome>.toml`). O CLI `theme` gera a config de todas as ferramentas a partir dela.

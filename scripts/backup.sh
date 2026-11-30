@@ -106,7 +106,6 @@ if [ -n "$PRIV_OUT" ]; then
   if [ -f "$HOME/.claude/settings.json" ]; then
     python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("autoMode",None); print(json.dumps(d,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json" > "$C/settings.json"
     [ -f "$HOME/.claude/settings.local.json" ] && cp -a "$HOME/.claude/settings.local.json" "$C/"
-    [ -f "$HOME/.claude/keybindings.json" ] && cp -a "$HOME/.claude/keybindings.json" "$C/"
     for d in scripts agents themes; do [ -d "$HOME/.claude/$d" ] && cp -a "$HOME/.claude/$d" "$C/$d"; done
   fi
 fi
