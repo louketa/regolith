@@ -15,6 +15,7 @@ use mod_gpu::gpu::client;
 use mod_gpu::gpu::state::{DaemonStatus, Request, daemon_status};
 use mod_gpu::pstates::model::{self as pstate, Tracker};
 use mod_gpu::winpath;
+use regolith_core::brain::Brain;
 use serde_json::{Value, json};
 use services::{Service, State, Status};
 use std::collections::HashSet;
@@ -41,6 +42,8 @@ struct Api {
     cpu_prev: Mutex<Option<regolith_core::home_src::CpuSample>>,
     /// Ambiente ativo dos Bots (índice em `Envs`).
     bots_env: AtomicUsize,
+    /// Sessão do Mega Brain (microfone); criada no primeiro uso.
+    brain: Mutex<Option<Brain>>,
 }
 
 /// A GUI do Windows sobe a API por `wsl.exe -e sh -c`, sem shell de login: o PATH vem sem `~/.local/bin` (gh, claude...) e
@@ -73,8 +76,11 @@ fn main() -> anyhow::Result<()> {
         calc: Mutex::new(Default::default()),
         cpu_prev: Mutex::new(None),
         bots_env: AtomicUsize::new(0),
+        brain: Mutex::new(None),
     });
 
+    let ears = Arc::clone(&api);
+    thread::spawn(move || ears.brain_loop());
     let poller = Arc::clone(&api);
     thread::spawn(move || poller.poll_loop());
 
@@ -89,6 +95,10 @@ fn main() -> anyhow::Result<()> {
     }
     for svc in api.systems() {
         svc.kill_managed();
+    }
+    // a janela fechou: o microfone não fica ligado sozinho
+    if let Some(b) = api.brain.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        b.stop();
     }
     Ok(())
 }
@@ -135,6 +145,31 @@ impl Api {
         let fresh = load_services(&home);
         let mut list = self.services.write().unwrap_or_else(|e| e.into_inner());
         *list = services::merge(&list, fresh);
+    }
+
+    /// Aplica uma ação no Mega Brain e devolve como ele ficou.
+    fn with_brain(&self, act: impl FnOnce(&mut Brain)) -> Value {
+        let mut slot = self.brain.lock().unwrap_or_else(|e| e.into_inner());
+        let brain = slot.get_or_insert_with(|| {
+            Brain::new(PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
+        });
+        act(brain);
+        json!(brain.snapshot())
+    }
+
+    /// Enquanto o ouvido está ligado, cada novidade vira um evento `brain`.
+    fn brain_loop(&self) {
+        loop {
+            thread::sleep(Duration::from_millis(150));
+            let changed = {
+                let mut slot = self.brain.lock().unwrap_or_else(|e| e.into_inner());
+                slot.as_mut()
+                    .and_then(|b| b.tick().then(|| json!(b.snapshot())))
+            };
+            if let Some(data) = changed {
+                self.send(&json!({"event": "brain", "data": data}));
+            }
+        }
     }
 
     fn send(&self, value: &Value) {
@@ -485,6 +520,7 @@ mod tests {
             calc: Mutex::new(Default::default()),
             cpu_prev: Mutex::new(None),
             bots_env: AtomicUsize::new(0),
+            brain: Mutex::new(None),
         }
     }
 

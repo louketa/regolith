@@ -3,6 +3,7 @@
 mod app;
 mod bots_login;
 mod bots_ui;
+mod brain_ui;
 mod calc_pad;
 mod calc_tab;
 mod calc_ui;
@@ -76,6 +77,7 @@ fn start_screen(key: &str) -> (Tab, Option<mod_gpu::Tab>) {
         "daily" => (Tab::Daily, None),
         "ssh" => (Tab::Ssh, None),
         "prospeccao" => (Tab::Prospect, None),
+        "megabrain" => (Tab::Brain, None),
         "calc" => (Tab::Calc, None),
         "criar" => (Tab::Studio, None),
         _ => (Tab::Start, None),
@@ -105,6 +107,7 @@ fn main() -> anyhow::Result<()> {
             "agentes" | "agents" | "smith" => (tab, tab_given) = (Tab::Smith, true),
             "ssh" => (tab, tab_given) = (Tab::Ssh, true),
             "prospeccao" => (tab, tab_given) = (Tab::Prospect, true),
+            "megabrain" => (tab, tab_given) = (Tab::Brain, true),
             "daily" => (tab, tab_given) = (Tab::Daily, true),
             "calc" | "calculadora" => (tab, tab_given) = (Tab::Calc, true),
             "criar" => (tab, tab_given) = (Tab::Studio, true),

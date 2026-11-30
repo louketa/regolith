@@ -346,6 +346,58 @@
   };
   R.empty = (icon, title, text) => h('div', { class: 'empty' }, icon && R.icon(icon, 36), h('h2', {}, title), text && h('div', {}, text));
   R.skeleton = () => h('div', {}, ['92%', '74%', '84%'].map((w) => h('div', { class: 'sk', style: { width: w } })));
+  // painéis que o usuário abre e fecha; a escolha fica guardada nesta máquina
+  const folded = {
+    get: (id) => { try { return localStorage.getItem('regolith.fold.' + id) === '1'; } catch (e) { return false; } },
+    set: (id, v) => { try { localStorage.setItem('regolith.fold.' + id, v ? '1' : '0'); } catch (e) {} },
+  };
+  // cartão que recolhe para o título. O primeiro filho é o cabeçalho; o conteúdo pode ser redesenhado à vontade.
+  R.fold = (el, id) => {
+    let closed = folded.get(id);
+    const toggle = () => {
+      closed = !closed;
+      folded.set(id, closed);
+      apply();
+    };
+    const btn = h('button', { class: 'fold-btn', 'aria-label': 'Recolher ou abrir o painel', title: 'Recolher / abrir', onclick: (e) => { e.stopPropagation(); toggle(); } });
+    // clicar no próprio título também vale (menos em cima de outro botão ou campo)
+    const onHead = (e) => { if (!e.target.closest('button, input, select, label, a')) toggle(); };
+    function apply() {
+      const head = el.firstElementChild;
+      if (!head) return;
+      head.classList.add('fold-head');
+      head.onclick = onHead;
+      if (btn.parentNode !== head) head.prepend(btn);
+      // só escreve quando muda: reescrever o texto é uma mutação e chamaria o observador de novo, sem fim
+      const arrow = closed ? '▸' : '▾';
+      if (btn.textContent !== arrow) btn.textContent = arrow;
+      btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
+      el.classList.toggle('folded', closed);
+    }
+    new MutationObserver(apply).observe(el, { childList: true, subtree: true });
+    apply();
+    return el;
+  };
+  // alça que esconde uma coluna inteira. Vai no `.md`, encostada na coluna (antes dela se for a da direita, depois se
+  // for a da esquerda). A da direita responde à tecla `p`.
+  R.sideHandle = (side, id, title, left = false) => {
+    let closed = folded.get(id);
+    const arrow = h('span', { 'aria-hidden': 'true' });
+    const label = h('span', { class: 'side-title' }, title);
+    const btn = h('button', { class: 'side-handle' + (left ? ' left' : ''), onclick: () => { closed = !closed; folded.set(id, closed); apply(); } }, arrow, label);
+    function apply() {
+      side.classList.toggle('side-closed', closed);
+      btn.classList.toggle('closed', closed);
+      arrow.textContent = closed !== left ? '‹' : '›';
+      const what = `${closed ? 'Abrir' : 'Recolher'} ${title}${left ? '' : ' (p)'}`;
+      btn.setAttribute('aria-label', what);
+      btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
+      btn.title = what;
+    }
+    apply();
+    return btn;
+  };
+
   // atalhos mostrados na barra de status: [[tecla, o que faz], ...]
   R.keys = (list) => R.emit('keys', list);
 

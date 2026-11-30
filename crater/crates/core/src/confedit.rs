@@ -206,6 +206,35 @@ const SSH_FIELDS: &[Field] = &[
     ),
 ];
 
+const SHORTCUT_FIELDS: &[Field] = &[
+    req("id", "Identificador", Text, "só letras, números, - e _"),
+    f("nome", "Nome", Text, "como aparece na opção do microfone"),
+    req(
+        "falar",
+        "Como falar",
+        List,
+        "uma frase por linha; o que vier depois dela vira o texto",
+    ),
+    req(
+        "tipo",
+        "O que faz",
+        Choice(&crate::brain::ACTIONS),
+        "nota, link, programa ou comando",
+    ),
+    f(
+        "alvo",
+        "Alvo",
+        Long,
+        "o link ({texto} vale), o programa ou o comando ($TEXTO); nota não usa",
+    ),
+    f(
+        "confirmar",
+        "Pedir confirmação",
+        Bool,
+        "comando sempre pede",
+    ),
+];
+
 const FILE_FIELDS: &[Field] = &[f(
     "texto",
     "Conteúdo (TOML)",
@@ -213,7 +242,7 @@ const FILE_FIELDS: &[Field] = &[f(
     "só salva se o arquivo continuar válido",
 )];
 
-pub const KINDS: [Kind; 8] = [
+pub const KINDS: [Kind; 9] = [
     Kind {
         id: "grupos",
         label: "Grupos",
@@ -253,6 +282,14 @@ pub const KINDS: [Kind; 8] = [
         create: true,
         ordered: false,
         fields: SSH_FIELDS,
+    },
+    Kind {
+        id: "atalhos",
+        label: "Atalhos",
+        help: "o que o microfone do Mega Brain sabe fazer",
+        create: true,
+        ordered: false,
+        fields: SHORTCUT_FIELDS,
     },
     Kind {
         id: "voz",
@@ -673,6 +710,17 @@ pub fn list(home: &Path, kind_id: &str) -> anyhow::Result<Vec<Entry>> {
                 entry(id.clone(), &name.unwrap_or_default(), id)
             })
             .collect(),
+        "atalhos" => shortcuts_doc(home)?
+            .iter()
+            .filter_map(|(id, item)| {
+                let t = item.as_table()?;
+                Some(entry(
+                    id.to_string(),
+                    str_of(t, "nome"),
+                    str_of(t, "tipo").to_string(),
+                ))
+            })
+            .collect(),
         "ssh" => read_doc(&crate::ssh_tab::config_path(home))?
             .iter()
             .filter_map(|(id, item)| {
@@ -689,6 +737,13 @@ pub fn list(home: &Path, kind_id: &str) -> anyhow::Result<Vec<Entry>> {
             .map(|(file, label)| entry(file.to_string(), label, file.to_string()))
             .collect(),
     })
+}
+
+/// Os atalhos do Mega Brain: o arquivo do usuário ou o que vem embutido (a primeira edição o grava).
+fn shortcuts_doc(home: &Path) -> anyhow::Result<toml_edit::DocumentMut> {
+    crate::brain::text(home)
+        .parse()
+        .context("megabrain.toml inválido")
 }
 
 fn to_json(item: &Item) -> Value {
@@ -796,6 +851,13 @@ pub fn get(home: &Path, kind_id: &str, id: &str) -> anyhow::Result<Map<String, V
             let doc = read_doc(&file)?;
             let mut out = values_of(doc.as_table(), k.fields);
             out.insert("actions".into(), json!(action_lines(&doc)));
+            out
+        }
+        "atalhos" => {
+            let doc = shortcuts_doc(home)?;
+            let t = doc.get(id).and_then(Item::as_table).ok_or_else(missing)?;
+            let mut out = values_of(t, k.fields);
+            out.insert("id".into(), json!(id));
             out
         }
         "ssh" => {
@@ -1094,6 +1156,29 @@ pub fn save(
             write(&file, &text)?;
             Ok(new_id)
         }
+        "atalhos" => {
+            let new_id = text_of(values, "id");
+            let new_id = valid_name(&new_id)?.to_string();
+            let mut doc = shortcuts_doc(home)?;
+            if id != new_id && doc.contains_key(&new_id) {
+                bail!("já existe o atalho {new_id}");
+            }
+            let mut table = doc
+                .get(id)
+                .and_then(Item::as_table)
+                .cloned()
+                .unwrap_or_default();
+            apply(&mut table, k.fields, values, &["id"])?;
+            if !id.is_empty() && id != new_id {
+                doc.remove(id);
+            }
+            table.set_implicit(false);
+            doc[&new_id] = Item::Table(table);
+            let text = doc.to_string();
+            crate::brain::parse(&text).map_err(|e| anyhow::anyhow!(e))?;
+            write(&crate::brain::path(home), &text)?;
+            Ok(new_id)
+        }
         "ssh" => {
             let new_id = text_of(values, "id");
             let new_id = valid_name(&new_id)?.to_string();
@@ -1216,6 +1301,11 @@ pub fn delete(home: &Path, kind_id: &str, id: &str) -> anyhow::Result<()> {
                 .context("aba não encontrada")?;
             // vira .bak: dá para recuperar
             std::fs::rename(&file, file.with_extension("toml.bak")).context("apagando a aba")
+        }
+        "atalhos" => {
+            let mut doc = shortcuts_doc(home)?;
+            doc.remove(id).context("atalho não encontrado")?;
+            write(&crate::brain::path(home), &doc.to_string())
         }
         _ => {
             let file = crate::ssh_tab::config_path(home);

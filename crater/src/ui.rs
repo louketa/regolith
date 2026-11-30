@@ -206,6 +206,7 @@ fn draw_tab(f: &mut Frame, app: &App) {
         Tab::Smith => return crate::home_ui::draw_smith(f, app, &th),
         Tab::Ssh => return crate::ssh_ui::draw(f, app, &th),
         Tab::Prospect => return crate::prospect_ui::draw(f, app, &th),
+        Tab::Brain => return crate::brain_ui::draw(f, app, &th),
         Tab::Daily => return crate::daily_ui::draw(f, app, &th),
         Tab::Calc => return crate::calc_ui::draw(f, app, &th),
         Tab::Studio => return crate::studio_ui::draw(f, app, &th),
@@ -633,6 +634,21 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
                 ("H", "voltar ao Início"),
             ],
         ),
+        Tab::Brain => (
+            "MEGA BRAIN",
+            vec![
+                ("espaço", "ligar / desligar o microfone e mostrar as opções"),
+                ("j/k ⏎", "escolher e acionar uma opção"),
+                ("1-9", "acionar direto"),
+                ("s n", "confirmar / cancelar"),
+                ("f", "salvar e abrir a nota"),
+                ("L", "recolher / abrir o painel de baixo"),
+                ("t", "pegar o microfone de uma sessão do Claude"),
+                ("d c", "tempo de silêncio / confirmar antes de agir"),
+                ("e r", "editar os atalhos (Criar > Atalhos) / reler"),
+                ("M H", "ir para o Mega Brain / voltar ao Início"),
+            ],
+        ),
         Tab::Prospect => (
             "PROSPECÇÃO",
             vec![
@@ -643,6 +659,7 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
                 ("g i", "pôr no grupo / disparar ou parar"),
                 ("w + -", "canal e intervalo do grupo"),
                 ("v ⏎", "filtrar status / detalhes"),
+                ("L", "recolher / abrir o log do bot"),
             ],
         ),
         Tab::Studio => (

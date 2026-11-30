@@ -163,6 +163,13 @@ pub fn entries(c: &Catalog) -> Vec<Entry> {
             Jump('W'),
         ),
         entry(
+            "Mega Brain · microfone",
+            "Ir para",
+            "M",
+            "mega brain microfone voz falar atalhos agente nota chrome email",
+            Jump('M'),
+        ),
+        entry(
             "Sistemas",
             "Ir para",
             "S",

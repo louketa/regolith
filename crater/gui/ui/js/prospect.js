@@ -28,7 +28,7 @@
       const funnel = h('div', { class: 'flex items-center gap-2' });
       const head = R.head('Prospecção', 'Busque, aprove e envie. Nada sai sem você apertar Enviar.', funnel);
       const search = h('section', { class: 'card flex flex-wrap items-center gap-3 !px-3 !py-2.5' });
-      const last = h('span', { class: 'cut mono max-w-[200px] text-[11px] text-dim max-[1360px]:hidden' }, '');
+      const last = h('span', { class: 'cut mono max-w-[200px] text-[11px] text-dim max-[1600px]:hidden' }, '');
 
       // ---------- lista ----------
       const tabsHost = h('div', { class: 'flex flex-wrap items-center gap-1 border-b border-line px-2.5 py-2' });
@@ -47,7 +47,7 @@
       const detail = h('section', { class: 'card scroll flex min-w-0 flex-1 flex-col gap-3.5 !px-[18px] !py-4' });
       const campCount = h('span', { class: 'chip' }, '0');
       const camps = h('div', { class: 'scroll mt-2.5 flex flex-col gap-2.5' });
-      const log = h('div', { class: 'term-body !whitespace-nowrap !text-[11px]' });
+      const log = h('div', { class: 'term-body compact !text-[11px]' });
       const logFull = h('pre', {}, '');
       const back = h('div', { class: 'drawer-back', onclick: closeLog });
       const drawer = h('div', { class: 'drawer', role: 'dialog', 'aria-label': 'Log do bot' }, h('div', { class: 'flex items-center gap-3' }, h('b', { class: 'grow' }, 'Log do bot'), R.btn('Fechar', closeLog, { icon: 'close' })), logFull);
@@ -55,10 +55,11 @@
       function openLog() { back.classList.add('on'); drawer.classList.add('on'); logFull.scrollTop = logFull.scrollHeight; }
       function closeLog() { back.classList.remove('on'); drawer.classList.remove('on'); }
       const side = h('aside', { class: 'col w-[320px] max-w-[26%] flex-none' },
-        h('div', { class: 'card flex max-h-[55%] flex-col' }, h('div', { class: 'flex items-center justify-between' }, h('span', { class: 'lbl' }, 'Campanhas'), campCount), camps),
-        h('div', { class: 'card flush fill' }, h('div', { class: 'card-head' }, h('span', { class: 'lbl grow' }, 'Log do bot'), R.btn('completo', openLog, { small: true })), log));
+        R.fold(h('div', { class: 'card flex max-h-[55%] flex-col' }, h('div', { class: 'flex items-center justify-between gap-2' }, h('span', { class: 'lbl grow' }, 'Campanhas'), campCount), camps), 'prospect.campanhas'),
+        R.fold(h('div', { class: 'card flush fill' }, h('div', { class: 'card-head' }, h('span', { class: 'lbl grow' }, 'Log do bot'), R.btn('completo', openLog, { small: true })), log), 'prospect.log'));
 
-      const el = h('div', { class: 'screen fit' }, head.el, search, h('div', { class: 'md' }, left, detail, side));
+      R.fold(search, 'prospect.busca');
+      const el = h('div', { class: 'screen fit' }, head.el, search, h('div', { class: 'md' }, left, detail, R.sideHandle(side, 'prospect.lado', 'campanhas e log'), side));
 
       const call = (args) => R.rpc('prospect_do', { args });
       const act = async (args, ok) => {
@@ -258,7 +259,7 @@
 
       return {
         el,
-        keys: [['j k', 'navegar'], ['a', 'aprovar'], ['d', 'descartar'], ['Espaço', 'marcar'], ['b', 'buscar empresas']],
+        keys: [['j k', 'navegar'], ['a', 'aprovar'], ['d', 'descartar'], ['Espaço', 'marcar'], ['b', 'buscar empresas'], ['p', 'painel']],
         onKey: (e) => {
           if (e.ctrlKey) return false;
           const review = ui.tab === 'revisar';

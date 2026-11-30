@@ -96,6 +96,11 @@ const ASSETS: &[(&str, &str, &str)] = &[
         include_str!("../ui/js/gpuhub.js"),
     ),
     (
+        "js/brain.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../ui/js/brain.js"),
+    ),
+    (
         "js/wtf.js",
         "text/javascript; charset=utf-8",
         include_str!("../ui/js/wtf.js"),

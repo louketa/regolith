@@ -175,7 +175,8 @@
         kpiHost.replaceChildren(...[kSys, kPr, kAz, kGpu, kSite].filter(Boolean).map((k) => k.el));
         const gitCard = h('div', { class: 'card flush' });
         const gitRow = h('div', { class: 'grid grid-cols-2 gap-px bg-[var(--border)]' });
-        gitCard.append(gitRow);
+        gitCard.append(h('div', { class: 'card-head !py-2' }, h('span', { class: 'lbl' }, 'Git')), gitRow);
+        R.fold(gitCard, 'today.git');
         const repos = new Map(); // painel -> repositórios lidos
         const prTotals = () => {
           const all = [...repos.values()].flat().filter((r) => r.body);
@@ -190,12 +191,14 @@
         for (const p of page.panels) {
           const ctx = { at: { page: page.index, index: p.index } };
           const state = { filter: 'all', all: false, repo: 0 };
-          if (p.kind === 'calendar') { columns.calendar.push(calendarCard()); continue; }
+          if (p.kind === 'calendar') { columns.calendar.push(R.fold(calendarCard(), 'today.calendar')); continue; }
           if (p.kind === 'ipinfo') continue; // barra de status
           const card = { el: h('div', { class: 'card' }, section(p.title || p.kind), R.skeleton()) };
           let view = null;
           let last = null;
           card.redraw = () => last != null && view(last, p);
+          // os do GitHub recolhem juntos, no cartão Git
+          if (!['github', 'weather', 'system'].includes(p.kind)) R.fold(card.el, `today.${p.kind}.${p.index}`);
           let fail = (msg) => card.el.replaceChildren(section(p.title || p.kind), error(msg));
           if (p.kind === 'azdo') {
             const draw = azdoView(card, state);

@@ -1,0 +1,44 @@
+# Atalhos do Mega Brain: cada bloco é uma opção do microfone. Edite aqui ou em Criar > Atalhos.
+# tipo: nota (anota num .txt), link, programa ou comando (comando sempre pede confirmação).
+# {texto} no link = o que foi dito depois da frase; no comando ele chega na variável $TEXTO.
+
+[anotar]
+nome = "Anotar"
+falar = ["record on note", "anotar", "nova nota"]
+tipo = "nota"
+
+[chrome]
+nome = "Abrir o Chrome"
+falar = ["abrir o chrome", "abrir chrome", "abre o chrome", "open chrome"]
+tipo = "programa"
+alvo = "chrome"
+
+[email]
+nome = "Escrever e-mail"
+falar = ["mandar e-mail", "novo e-mail", "escrever e-mail", "send email"]
+tipo = "link"
+alvo = "https://mail.google.com/mail/?view=cm&fs=1&su={texto}"
+
+[gmail]
+nome = "Abrir o Gmail"
+falar = ["abrir o gmail", "abrir e-mail", "ver e-mails"]
+tipo = "link"
+alvo = "https://mail.google.com"
+
+[pesquisar]
+nome = "Pesquisar no Google"
+falar = ["pesquisar", "pesquisa", "procurar"]
+tipo = "link"
+alvo = "https://www.google.com/search?q={texto}"
+
+[youtube]
+nome = "YouTube"
+falar = ["youtube", "abrir o youtube", "tocar"]
+tipo = "link"
+alvo = "https://www.youtube.com/results?search_query={texto}"
+
+[agenda]
+nome = "Abrir a agenda"
+falar = ["abrir a agenda", "abrir agenda", "meu calendário"]
+tipo = "link"
+alvo = "https://calendar.google.com"

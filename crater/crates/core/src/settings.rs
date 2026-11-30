@@ -22,9 +22,10 @@ pub const SCREENS: [(&str, &str); 8] = [
 ];
 
 /// Abas que podem ser escondidas e reordenadas: `(chave, rótulo)`. Config fica sempre.
-pub const TABS: [(&str, &str); 12] = [
+pub const TABS: [(&str, &str); 13] = [
     ("home", "Início"),
     ("wtf", "WTF"),
+    ("megabrain", "Mega Brain"),
     ("smith", "Mr Smith"),
     ("sistemas", "Sistemas"),
     ("gpu", "GPU / Modos"),
@@ -56,6 +57,10 @@ pub struct Settings {
     pub abas_ocultas: Vec<String>,
     /// Ordem das abas (chaves de `TABS`); as que faltam vão para o fim, na ordem padrão.
     pub abas_ordem: Vec<String>,
+    /// Mega Brain: o microfone desliga depois destes segundos em silêncio.
+    pub megabrain_silencio: u32,
+    /// Mega Brain: pedir confirmação antes de qualquer atalho (comandos sempre pedem).
+    pub megabrain_confirmar: bool,
 }
 
 impl Default for Settings {
@@ -69,6 +74,8 @@ impl Default for Settings {
             recursos: Vec::new(),
             abas_ocultas: Vec::new(),
             abas_ordem: Vec::new(),
+            megabrain_silencio: 60,
+            megabrain_confirmar: false,
         }
     }
 }
@@ -173,6 +180,16 @@ impl Settings {
                     .context("animacoes pede verdadeiro ou falso")?
             }
             "mini" => self.mini = value.as_bool().context("mini pede verdadeiro ou falso")?,
+            "megabrain_confirmar" => {
+                self.megabrain_confirmar = value
+                    .as_bool()
+                    .context("megabrain_confirmar pede verdadeiro ou falso")?
+            }
+            "megabrain_silencio" => {
+                let n = value.as_u64().filter(|n| (10..=3600).contains(n));
+                self.megabrain_silencio =
+                    n.context("megabrain_silencio: de 10 a 3600 segundos")? as u32;
+            }
             "inicio" => {
                 let v = value.as_str().context("inicio pede um texto")?;
                 if !SCREENS.iter().any(|(k, _)| *k == v) {

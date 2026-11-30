@@ -65,6 +65,8 @@ pub struct ProspectTab {
     selected: usize,
     marked: BTreeSet<String>,
     expanded: bool,
+    /// `L` recolhe o log do bot (os leads ficam com o espaço).
+    hide_log: bool,
     email: bool,
     interval: u32,
     notice: String,
@@ -85,6 +87,7 @@ impl Default for ProspectTab {
             selected: 0,
             marked: BTreeSet::new(),
             expanded: false,
+            hide_log: false,
             email: false,
             interval: 3,
             notice: String::new(),
@@ -235,6 +238,7 @@ impl ProspectTab {
                 self.selected = (self.selected + n - 1) % n
             }
             KeyCode::Enter => self.expanded = !self.expanded,
+            KeyCode::Char('L') => self.hide_log = !self.hide_log,
             KeyCode::Char(' ') => {
                 if let Some(id) = self.visible().get(self.selected).map(|l| l.id.clone())
                     && !self.marked.remove(&id)
@@ -332,7 +336,7 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
         Constraint::Length(1),
         Constraint::Length(2),
         Constraint::Min(5),
-        Constraint::Length(9),
+        Constraint::Length(if t.hide_log { 0 } else { 9 }),
         Constraint::Length(1),
         Constraint::Length(1),
     ])

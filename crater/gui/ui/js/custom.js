@@ -49,7 +49,7 @@
       const fullBtn = h('button', { class: 'chip', onclick: () => { full = !full; drawOutput(); } }, 'saída completa');
       const term = R.term('Saída', fullBtn, state);
       const side = h('aside', { class: 'card flush md-side !w-[40%] min-w-[360px]' }, term.el);
-      const el = h('div', { class: 'screen fit' }, head.el, tileRow, h('div', { class: 'md' }, main, side));
+      const el = h('div', { class: 'screen fit' }, head.el, tileRow, h('div', { class: 'md' }, main, R.sideHandle(side, 'custom.lado', 'saída'), side));
 
       const col = (name) => out.columns.findIndex((c) => c.toLowerCase() === name);
       const checks = () => tab && tab.view !== 'text' && col('estado') >= 0;
@@ -203,7 +203,7 @@
         const main_ = actions.find((a) => !a.row);
         const button = (a) => R.btn(a.label, (e) => run(a, e.currentTarget), { kbd: a.key, tone: a === main_ ? 'primary' : '' });
         actionsHost.replaceChildren(R.btn('Atualizar', () => { outputKey = ''; fetchRows(); }, { icon: 'refresh' }), ...actions.filter((a) => a !== main_).map(button), ...(main_ ? [button(main_)] : []));
-        R.keys([...actions.map((a) => [a.key, a.label.toLowerCase()]), ['↑↓', 'escolher']]);
+        R.keys([...actions.map((a) => [a.key, a.label.toLowerCase()]), ['↑↓', 'escolher'], ...(tab.output ? [['p', 'painel']] : [])]);
         tileRow.style.display = 'none';
         side.style.display = 'none';
         term.set([], 'lendo…');

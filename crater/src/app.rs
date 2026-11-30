@@ -39,6 +39,8 @@ pub enum Tab {
     Start,
     /// Native wtf dashboard (`wtf.toml`): the second tab.
     Home,
+    /// Mega Brain: o microfone que age como atalho do computador.
+    Brain,
     Systems,
     /// MODO GPU / MODO QWEN as two sections of one tab.
     Modos,
@@ -174,6 +176,7 @@ pub struct App {
     pub bots: BotsTab,
     pub ssh: SshTab,
     pub prospect: crate::prospect_ui::ProspectTab,
+    pub brain_tab: crate::brain_ui::BrainTab,
     pub daily: DailyTab,
     pub calc: CalcTab,
     /// Command palette (`/`, Ctrl+P) while it is open.
@@ -349,6 +352,7 @@ impl App {
             bots,
             ssh: SshTab::default(),
             prospect: Default::default(),
+            brain_tab: Default::default(),
             daily: DailyTab::default(),
             calc: CalcTab::default(),
             palette: None,
@@ -474,6 +478,7 @@ impl App {
         // shortcut too (`K`; it owns `[` and `]`, so it could not be left through the cycle): none of them is a tab
         let mut fixed = vec![
             (Tab::Home, "wtf"),
+            (Tab::Brain, "megabrain"),
             (Tab::Systems, "sistemas"),
             (Tab::Daily, "daily"),
             (Tab::Smith, "smith"),
@@ -547,6 +552,7 @@ impl App {
         match tab {
             Tab::Start => "INÍCIO".into(),
             Tab::Home => "WTF".into(),
+            Tab::Brain => "MEGA BRAIN".into(),
             Tab::Systems => "SISTEMAS".into(),
             Tab::Modos => "MODOS".into(),
             Tab::Themes => "TEMAS".into(),
@@ -576,8 +582,14 @@ impl App {
         if tab == Tab::Themes && self.tab != Tab::Themes {
             self.themes.refresh();
         }
+        if self.tab == Tab::Brain && tab != Tab::Brain {
+            self.brain_tab.leave();
+        }
         self.tab = tab;
         self.notice = None;
+        if tab == Tab::Brain {
+            self.brain_tab.enter(home_dir());
+        }
         if tab == Tab::Studio {
             self.studio.open(home_dir());
         }
@@ -616,7 +628,10 @@ impl App {
             }
             self.settings_status = None;
             self.settings_sel = 0;
-            self.settings_mic = self.mic_home.as_deref().and_then(regolith_core::voz_conf::mic);
+            self.settings_mic = self
+                .mic_home
+                .as_deref()
+                .and_then(regolith_core::voz_conf::mic);
             self.settings_zebar = mod_gpu::winpath::zebar_installed().then(|| {
                 (
                     mod_gpu::winpath::zebar_enabled(),
@@ -823,6 +838,9 @@ impl App {
         self.close_finished_sessions();
         self.tick_shell();
         self.calc.tick(Instant::now());
+        if self.tab == Tab::Brain {
+            self.brain_tab.tick();
+        }
         while let Ok(msg) = self.modo_rx.try_recv() {
             self.modo.on_msg(msg);
         }
@@ -1345,6 +1363,8 @@ impl App {
         match self.tab {
             Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
             Tab::Dynamic(i) => self.dyn_free_key(i, 's'),
+            // no Mega Brain `s` só confirma quando há algo esperando
+            Tab::Brain => !self.brain_tab.waiting_yes(),
             _ => false,
         }
     }
@@ -1371,6 +1391,7 @@ impl App {
         match self.tab {
             Tab::Themes | Tab::Session(_) | Tab::Calc | Tab::Settings => false,
             Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
+            Tab::Brain => true,
             Tab::Prospect => !self.prospect.picking(),
             Tab::Modos => matches!(self.modo.popup, Popup::None),
             Tab::Dynamic(i) => self.dyn_free_key(i, key),
@@ -1383,6 +1404,7 @@ impl App {
     fn jump(&mut self, key: char) {
         match key {
             'W' => self.set_tab(Tab::Home),
+            'M' => self.set_tab(Tab::Brain),
             'S' => self.set_tab(Tab::Systems),
             'A' => self.set_tab(Tab::Smith),
             'R' => self.set_tab(Tab::Ssh),
@@ -2033,7 +2055,8 @@ impl App {
             self.set_tab(Tab::Start);
             return;
         }
-        if let KeyCode::Char(c @ ('W' | 'S' | 'A' | 'G' | 'Q' | 'R' | 'D' | 'K' | 'O')) = key.code
+        if let KeyCode::Char(c @ ('M' | 'W' | 'S' | 'A' | 'G' | 'Q' | 'R' | 'D' | 'K' | 'O')) =
+            key.code
             && self.jump_keys_free(c)
         {
             self.jump(c);
@@ -2086,6 +2109,14 @@ impl App {
         }
         if self.tab == Tab::Ssh {
             self.ssh_key(key);
+            return;
+        }
+        if self.tab == Tab::Brain {
+            if key.code == KeyCode::Char('q') || ctrl_c {
+                self.quit = true;
+            } else if self.brain_tab.on_key(key) {
+                self.set_tab(Tab::Studio);
+            }
             return;
         }
         if self.tab == Tab::Studio {

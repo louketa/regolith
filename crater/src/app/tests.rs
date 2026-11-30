@@ -58,7 +58,7 @@ fn press(app: &mut App, code: KeyCode) {
 fn start_is_the_initial_screen_but_hidden_from_the_tab_strip() {
     let app = app_on(Tab::Start);
     assert!(app.tab == Tab::Start && !app.tabs.contains(&Tab::Start));
-    assert!(app.tabs[0] == Tab::Home && app.tabs[1] == Tab::Systems);
+    assert!(app.tabs[..3] == [Tab::Home, Tab::Brain, Tab::Systems]);
     assert_eq!(app.tab_label(Tab::Start), "INÍCIO");
     assert_eq!(app.tab_label(Tab::Home), "WTF");
 }
@@ -127,7 +127,7 @@ fn h_does_not_leave_themes_or_a_pending_confirmation() {
 
 #[test]
 fn bracket_keys_skip_start_and_enter_the_strip_from_it() {
-    let mut app = app_on(Tab::Systems);
+    let mut app = app_on(Tab::Brain);
     press(&mut app, KeyCode::Char('['));
     assert!(app.tab == Tab::Home);
     press(&mut app, KeyCode::Char('['));

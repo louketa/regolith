@@ -3,6 +3,7 @@
 
 pub mod agents_src;
 pub mod bots_tab;
+pub mod brain;
 pub mod calc_src;
 pub mod confedit;
 pub mod daily_src;

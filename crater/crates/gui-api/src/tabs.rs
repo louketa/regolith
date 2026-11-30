@@ -84,6 +84,25 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
             },
         ),
         "bots_detail" => bots_msg(api, BotCmd::Detail(n(args, "job").unwrap_or(0))),
+        "brain" => Ok(api.with_brain(|b| b.reload())),
+        "brain_listen" => {
+            let flag = |k: &str| args.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let (on, take) = (flag("on"), flag("take"));
+            Ok(api.with_brain(|b| match (on, take) {
+                (true, true) => b.take_mic(),
+                (true, false) => b.listen(),
+                _ => b.stop(),
+            }))
+        }
+        "brain_run" => {
+            let id = s(args, "id");
+            Ok(api.with_brain(|b| b.run(&id, "")))
+        }
+        "brain_confirm" => {
+            let yes = args.get("yes").and_then(Value::as_bool).unwrap_or(false);
+            Ok(api.with_brain(|b| b.confirm(yes)))
+        }
+        "brain_finish" => Ok(api.with_brain(|b| b.finish_note())),
         "qwen" => Ok(qwen_json()),
         "qwen_start" => {
             let id = s(args, "profile");
@@ -674,7 +693,7 @@ fn settings_json(api: &Api) -> Value {
     json!({
         "tabs": regolith_core::settings::TABS.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>(),
         "order": cfg.tab_order(),
-        "values": { "abas_ocultas": cfg.abas_ocultas, "abas_ordem": cfg.abas_ordem, "animacoes": cfg.animacoes, "inicio": cfg.inicio, "ocultos": cfg.ocultos, "mini": cfg.mini, "nome": cfg.nome, "recursos": cfg.recursos,
+        "values": { "abas_ocultas": cfg.abas_ocultas, "abas_ordem": cfg.abas_ordem, "animacoes": cfg.animacoes, "inicio": cfg.inicio, "ocultos": cfg.ocultos, "mini": cfg.mini, "nome": cfg.nome, "recursos": cfg.recursos, "megabrain_silencio": cfg.megabrain_silencio, "megabrain_confirmar": cfg.megabrain_confirmar,
             "bots": cfg.has("bots") || regolith_core::bots_tab::Envs::discover().list.iter().any(|e| e.path.exists()) },
         "systems": settings_systems(api),
         "screens": regolith_core::settings::SCREENS.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>(),

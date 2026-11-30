@@ -88,8 +88,10 @@
       const chart = powerChart();
       const peak = h('span', { class: 'chip' }, 'pico –');
       const chartCard = h('section', { class: 'card flex-none' }, h('div', { class: 'flex items-center gap-1.5' }, h('span', { class: 'lbl grow' }, 'Consumo · últimos 90 s'), h('span', { class: 'chip warn' }, 'Watts'), peak), chart.el);
+      R.fold(chartCard, 'gpu.consumo');
       const term = R.term('nvlock.log');
-      const logCard = h('section', { class: 'card flush min-h-[140px] flex-1' }, term.el);
+      R.fold(term.el, 'gpu.log');
+      const logCard = h('section', { class: 'card flush min-h-[140px] flex-1 has-[.folded]:!min-h-0 has-[.folded]:!flex-none' }, term.el);
 
       // modos
       const mode = (ico, name, sub, mem) => {
@@ -131,22 +133,23 @@
       const alertBox = h('div');
 
       const side = h('aside', { class: 'col scroll w-[440px] max-w-[40%] flex-none' },
-        h('section', { class: 'card flex-none' }, h('span', { class: 'lbl' }, 'Modo'), h('div', { class: 'mt-2.5 grid grid-cols-2 gap-2.5' }, mEco, mPerf)),
-        h('section', { class: 'card flex-none !py-1' },
-          guard('Automático', 'sobe a memória com carga >40%, desce após 5 min', swAuto),
-          guard('Retomada', 'reaplica o modo ao acordar do sleep', swResume),
-          guard('Modo Jogo', 'ao abrir um jogo: fecha navegador, apps e WSL', swDeep)),
-        h('section', { class: 'card flex-none' },
+        R.fold(h('section', { class: 'card flex-none' }, h('div', {}, h('span', { class: 'lbl' }, 'Modo')), h('div', { class: 'mt-2.5 grid grid-cols-2 gap-2.5' }, mEco, mPerf)), 'gpu.modo'),
+        R.fold(h('section', { class: 'card flex-none !pb-1' }, h('div', {}, h('span', { class: 'lbl' }, 'Proteção')),
+          h('div', {},
+            guard('Automático', 'sobe a memória com carga >40%, desce após 5 min', swAuto),
+            guard('Retomada', 'reaplica o modo ao acordar do sleep', swResume),
+            guard('Modo Jogo', 'ao abrir um jogo: fecha navegador, apps e WSL', swDeep))), 'gpu.protecao'),
+        R.fold(h('section', { class: 'card flex-none' },
           h('div', { class: 'flex items-baseline gap-2' }, h('span', { class: 'lbl grow' }, 'Teto de clock'), capV, h('span', { class: 'text-dim' }, 'MHz')),
           h('div', { class: 'my-2.5' }, cap),
-          h('div', { class: 'flex items-center gap-2' }, preset(1800, 'Undervolt 1800'), preset(2100, 'Fábrica 2100'), h('div', { class: 'grow' }), capBtn)),
-        h('section', { class: 'card flex-1' }, h('span', { class: 'lbl' }, 'Saúde (TDR)'), h('div', { class: 'mt-2.5 flex items-center gap-3' }, healthIco, health), alertBox));
+          h('div', { class: 'flex items-center gap-2' }, preset(1800, 'Undervolt 1800'), preset(2100, 'Fábrica 2100'), h('div', { class: 'grow' }), capBtn)), 'gpu.teto'),
+        R.fold(h('section', { class: 'card flex-1' }, h('div', {}, h('span', { class: 'lbl' }, 'Saúde (TDR)')), h('div', { class: 'mt-2.5 flex items-center gap-3' }, healthIco, health), alertBox), 'gpu.saude'));
 
       const statusChip = h('span', { class: 'chip' }, '…');
       const head = R.head('GPU', 'RTX · leitura ao vivo e controle pelo daemon', R.gpuTabs, statusChip);
       const el = h('div', { class: 'screen fit' }, head.el,
         h('div', { class: 'tiles' }, tUse.el, tTemp.el, tPow.el, tClock, tVram),
-        h('div', { class: 'md' }, h('div', { class: 'col md-main' }, chartCard, logCard), side));
+        h('div', { class: 'md' }, h('div', { class: 'col md-main' }, chartCard, logCard), R.sideHandle(side, 'gpu.lado', 'controles'), side));
 
       async function request(cmd, args, label, sw) {
         if (!last || last.status !== 'online') return R.toast('O daemon está offline: nada foi enviado', 'err');
@@ -233,7 +236,7 @@
       const off = R.feed('gpu', update);
       return {
         el,
-        keys: [['1', 'economia'], ['2', 'desempenho']],
+        keys: [['1', 'economia'], ['2', 'desempenho'], ['p', 'painel']],
         onKey: (e) => {
           if (e.ctrlKey || (e.key !== '1' && e.key !== '2')) return false;
           setMode(e.key === '1' ? 810 : 9501);
