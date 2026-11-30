@@ -12,7 +12,8 @@ Os perfis do Claude Code (`settings.json`, `CLAUDE.md`, agents, statusline e hoo
 (`regolith-private/claude/`, ver o README da raiz): o `restore.sh` copia de lá e o `backup.sh` devolve para lá.
 
 Os mods (plugins que mudam a tela do Claude Code) são públicos e ficam em `claude-mods/`; o `restore.sh` liga cada um na
-pasta de skills dos dois perfis. Hoje: [`cores`](claude-mods/cores/README.md), que colore respostas e o texto digitado.
+pasta de skills dos dois perfis. Hoje: [`cores`](claude-mods/cores/README.md), que colore respostas e o texto digitado, e
+[`voz`](claude-mods/voz/README.md), que fala um resumo de cada resposta (voz local: `scripts/piper-setup.sh`).
 
 ## Sistema de temas (`theme`)
 Um tema é **só um arquivo de paleta** (`home/.config/theme/palettes/<nome>.toml`). O CLI `theme` gera a config de todas as ferramentas a partir dela.
