@@ -82,7 +82,11 @@ if [ -n "$PRIV_OUT" ]; then
       [ -e "$HOME/$f" ] || continue
       mkdir -p "$PRIV_OUT/home/$(dirname "$f")"
       if [ -d "$HOME/$f" ]; then mkdir -p "$PRIV_OUT/home/$f" && cp -a "$HOME/$f/." "$PRIV_OUT/home/$f/"
-      else rm -f "$PRIV_OUT/home/$f"; cp -aL "$HOME/$f" "$PRIV_OUT/home/$f"; fi   # -L: o conteúdo, não o link da configuracoes/
+      else
+        rm -f "$PRIV_OUT/home/$f"
+        # -L: o conteúdo, não o link da configuracoes/. Ativação do systemd (*.wants/) é link e continua link
+        if [[ $f == *.wants/* ]]; then cp -a "$HOME/$f" "$PRIV_OUT/home/$f"; else cp -aL "$HOME/$f" "$PRIV_OUT/home/$f"; fi
+      fi
     done < "$PRIVATE/paths.txt"
     find "$PRIV_OUT/home" \( -name '*.bak*' -o -name '*.log' -o -name 'log.txt' -o -name __pycache__ \) -prune -exec rm -rf {} + 2>/dev/null || true
   fi
