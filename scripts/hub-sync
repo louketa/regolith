@@ -176,12 +176,12 @@ do_auto() {
   [ -f "$log" ] && [ "$(wc -l <"$log")" -gt 3000 ] && tail -n 2000 "$log" >"$log.tmp" && mv "$log.tmp" "$log"
   {
     printf '\n######## %s\n' "$(date '+%F %T')"
-    local pb qb="" pa qa="" changed hub_changed=0 dot_changed=0 out
-    pb=$(g rev-parse HEAD)
-    private_git && qb=$(pg rev-parse HEAD)
+    local incoming="" inq=0 hub_changed=0 dot_changed=0 out rc
     fail() { echo "FALHOU: $1"; printf 'regolith: sync automático falhou (%s). Veja %s\n' "$1" "$log" >"$news"; }
+    # o que veio das outras máquinas (antes de mandar o desta): é só isso que precisa ser aplicado aqui
+    if has_upstream && g fetch --quiet; then incoming=$(g diff --name-only 'HEAD...@{u}'); fi
+    if private_git && private_upstream && pg fetch --quiet; then inq=$(pg rev-list --count 'HEAD..@{u}'); fi
     # o do_push depende do `set -e`, que some dentro de `if`/`$( )`: roda solto, com a saída num arquivo
-    local rc
     set +e
     (set -e; do_push) >"$state/sync.push" 2>&1
     rc=$?
@@ -191,11 +191,8 @@ do_auto() {
     [ "$rc" = 0 ] || { fail "envio"; return 1; }
     # o push só puxa o privado quando tem algo local para mandar
     if private_git && private_upstream && ! pg pull --rebase --autostash --quiet; then fail "pasta privada"; return 1; fi
-    pa=$(g rev-parse HEAD)
-    private_git && qa=$(pg rev-parse HEAD)
-    changed=$(g diff --name-only "$pb" "$pa")
-    grep -q '^crater/' <<<"$changed" && hub_changed=1
-    { grep -q '^orbit/' <<<"$changed" || [ "$qa" != "$qb" ]; } && dot_changed=1
+    grep -q '^crater/' <<<"$incoming" && hub_changed=1
+    { grep -q '^orbit/' <<<"$incoming" || [ "$inq" != 0 ]; } && dot_changed=1
     if [ "$hub_changed" = 1 ]; then
       say "crater mudou: testes + build"
       (cd "$hub" && cargo test --workspace --quiet) || { fail "testes do crater"; return 1; }
@@ -206,13 +203,14 @@ do_auto() {
       "$root/scripts/restore.sh" --no-packages >/dev/null || { fail "restore do orbit"; return 1; }
       command -v tmux >/dev/null && tmux info >/dev/null 2>&1 && tmux source-file "$HOME/.config/tmux/tmux.conf" || true
     fi
-    local np nq sent=""
-    np=$(g rev-list --count "$pb..$pa")
-    nq=0; [ -n "$qb" ] && nq=$(pg rev-list --count "$qb..$qa")
-    grep -q 'push ok' <<<"$out" && sent=" · enviou o desta máquina"
-    if [ "$np" != 0 ] || [ "$nq" != 0 ] || [ -n "$sent" ]; then
-      printf 'regolith: sincronizado (público +%s, privado +%s commits%s)%s\n' "$np" "$nq" "$sent" \
-        "$([ "$dot_changed" = 1 ] && echo ' · abra um terminal novo se o .zshrc mudou')" >"$news"
+    local got=() msg
+    [ -n "$incoming" ] && got+=("$(grep -c . <<<"$incoming") arquivo(s) no público")
+    [ "$inq" != 0 ] && got+=("$inq commit(s) no privado")
+    grep -q 'push ok' <<<"$out" && got+=("enviou o desta máquina")
+    if [ "${#got[@]}" -gt 0 ]; then
+      msg="regolith: sincronizado ($(IFS=,; echo "${got[*]}" | sed 's/,/ · /g'))"
+      grep -q '^orbit/home/.zshrc$' <<<"$incoming" && msg+=" · o .zshrc mudou, abra um terminal novo"
+      echo "$msg" >"$news"
     fi
     echo "ok"
   } >>"$log" 2>&1
