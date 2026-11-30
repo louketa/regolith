@@ -140,6 +140,16 @@ print(json.dumps(new,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json
   echo "claude: configs em ~/.claude (empresa) e ~/.claude-personal (pessoal); faça /login em cada perfil"
 fi
 
+# mods do Claude Code deste repo: a pasta de skills carrega sozinha; o link faz o `git pull` já atualizar o mod
+for mod in "$PWD"/claude-mods/*/; do
+  mod=${mod%/}
+  for d in "$HOME/.claude" "$HOME/.claude-personal"; do
+    mkdir -p "$d/skills"
+    dest="$d/skills/$(basename "$mod")"
+    if [ -e "$dest" ] && [ ! -L "$dest" ]; then echo "claude: $dest já existe e não é link; mantido"; continue; fi
+    ln -sfn "$mod" "$dest"
+  done
+done
 
 # estado do tema cyberpunk (on/off) — usado por WezTerm, tmux e nvim
 [ ! -d "$WINHOME" ] || [ -e "$WINHOME/.cyber_state" ] || printf 'on' > "$WINHOME/.cyber_state"
