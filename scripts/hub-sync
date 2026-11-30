@@ -4,6 +4,8 @@
 #   hub-sync push     backup do $HOME -> orbit/, commit só de orbit/ e push (avisa do resto sem commitar)
 #   hub-sync build    só compila e instala hub e theme (sem git)
 #   hub-sync status   à frente/atrás do remoto e arquivos modificados por área
+#   hub-sync auto     o que o terminal roda sozinho ao abrir (.zshrc, em segundo plano): push -y + pull, no máximo a
+#                     cada 10 min; log em ~/.local/state/regolith/sync.log e um aviso de uma linha no próximo prompt
 # Opções: -y (push sem perguntar), --allow-delete (push aceitando remoções em orbit/), -f (refaz tudo, mesmo sem mudança).
 # Executável de verdade: ~/.local/bin/hub-sync é um symlink para este arquivo (o restore.sh cria). Nunca alias.
 set -euo pipefail
@@ -18,11 +20,11 @@ dot="$root/orbit"
 mode=pull; yes=0; allow_delete=0; force=0
 for a in "$@"; do
   case "$a" in
-    pull|push|build|status) mode=$a ;;
+    pull|push|build|status|auto) mode=$a ;;
     -y) yes=1 ;;
     --allow-delete) allow_delete=1 ;;
     -f|--force) force=1 ;;
-    *) echo "uso: hub-sync [pull|push|build|status] [-y] [--allow-delete] [-f]" >&2; exit 2 ;;
+    *) echo "uso: hub-sync [pull|push|build|status|auto] [-y] [--allow-delete] [-f]" >&2; exit 2 ;;
   esac
 done
 
@@ -156,6 +158,66 @@ do_push() {
   if [ -n "$(g log '@{u}..HEAD' --oneline)" ]; then g push --quiet && echo "push ok"; else echo "nada para enviar"; fi
 }
 
+# Sincronização automática: primeiro guarda o que mudou nesta máquina (push), depois aplica o que veio das outras.
+# Nessa ordem, um restore nunca passa por cima de algo editado aqui e ainda não enviado. Só compila se crater/ mudou
+# no remoto (o código local em andamento nunca é instalado por ela). Qualquer conflito para tudo e vira aviso.
+do_auto() {
+  local state="${XDG_STATE_HOME:-$HOME/.local/state}/regolith"
+  mkdir -p "$state"
+  local stamp="$state/sync.stamp" log="$state/sync.log" news="$state/sync.news"
+  # vários terminais e panes abrindo juntos: uma rodada só a cada 10 min
+  if [ "$force" = 0 ] && [ -f "$stamp" ] && [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt 600 ]; then return 0; fi
+  exec 9>"$state/sync.lock"
+  flock -n 9 || return 0
+  touch "$stamp"
+  export GIT_TERMINAL_PROMPT=0 # sem terminal: credencial faltando falha em vez de travar
+  yes=1
+  # log curto: só as últimas ~2000 linhas
+  [ -f "$log" ] && [ "$(wc -l <"$log")" -gt 3000 ] && tail -n 2000 "$log" >"$log.tmp" && mv "$log.tmp" "$log"
+  {
+    printf '\n######## %s\n' "$(date '+%F %T')"
+    local pb qb="" pa qa="" changed hub_changed=0 dot_changed=0 out
+    pb=$(g rev-parse HEAD)
+    private_git && qb=$(pg rev-parse HEAD)
+    fail() { echo "FALHOU: $1"; printf 'regolith: sync automático falhou (%s). Veja %s\n' "$1" "$log" >"$news"; }
+    # o do_push depende do `set -e`, que some dentro de `if`/`$( )`: roda solto, com a saída num arquivo
+    local rc
+    set +e
+    (set -e; do_push) >"$state/sync.push" 2>&1
+    rc=$?
+    set -e
+    out=$(cat "$state/sync.push")
+    echo "$out"
+    [ "$rc" = 0 ] || { fail "envio"; return 1; }
+    # o push só puxa o privado quando tem algo local para mandar
+    if private_git && private_upstream && ! pg pull --rebase --autostash --quiet; then fail "pasta privada"; return 1; fi
+    pa=$(g rev-parse HEAD)
+    private_git && qa=$(pg rev-parse HEAD)
+    changed=$(g diff --name-only "$pb" "$pa")
+    grep -q '^crater/' <<<"$changed" && hub_changed=1
+    { grep -q '^orbit/' <<<"$changed" || [ "$qa" != "$qb" ]; } && dot_changed=1
+    if [ "$hub_changed" = 1 ]; then
+      say "crater mudou: testes + build"
+      (cd "$hub" && cargo test --workspace --quiet) || { fail "testes do crater"; return 1; }
+      build_install || { fail "build do crater"; return 1; }
+    fi
+    if [ "$dot_changed" = 1 ]; then
+      say "aplicando orbit"
+      "$root/scripts/restore.sh" --no-packages >/dev/null || { fail "restore do orbit"; return 1; }
+      command -v tmux >/dev/null && tmux info >/dev/null 2>&1 && tmux source-file "$HOME/.config/tmux/tmux.conf" || true
+    fi
+    local np nq sent=""
+    np=$(g rev-list --count "$pb..$pa")
+    nq=0; [ -n "$qb" ] && nq=$(pg rev-list --count "$qb..$qa")
+    grep -q 'push ok' <<<"$out" && sent=" · enviou o desta máquina"
+    if [ "$np" != 0 ] || [ "$nq" != 0 ] || [ -n "$sent" ]; then
+      printf 'regolith: sincronizado (público +%s, privado +%s commits%s)%s\n' "$np" "$nq" "$sent" \
+        "$([ "$dot_changed" = 1 ] && echo ' · abra um terminal novo se o .zshrc mudou')" >"$news"
+    fi
+    echo "ok"
+  } >>"$log" 2>&1
+}
+
 do_status() {
   local br ahead=0 behind=0 up
   has_upstream && g fetch --all --prune --quiet 2>/dev/null || true
@@ -175,4 +237,5 @@ case $mode in
   push) do_push ;;
   build) build_install ;;
   status) do_status ;;
+  auto) do_auto ;;
 esac

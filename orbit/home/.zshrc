@@ -132,6 +132,20 @@ autoload -Uz $ZSH/custom/plugins/zsh-autocomplete/Completions/_autocomplete__*(N
 # Configuração só desta pessoa/máquina (aliases, caminhos de trabalho, WORKSPACE_CODE): fica fora do repo
 [[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
 
+# regolith: ao abrir o terminal, sincroniza os dois repos (público e privado) em segundo plano, no máximo a cada 10 min
+# (`hub-sync auto`). O resultado aparece numa linha antes do próximo prompt, só quando algo mudou ou deu errado.
+if [[ -o interactive ]] && (( $+commands[hub-sync] )); then
+    hub-sync auto &>/dev/null &!
+    _regolith_sync_news() {
+        local f=${XDG_STATE_HOME:-$HOME/.local/state}/regolith/sync.news
+        [[ -s $f ]] || return 0
+        print -P "%F{244}$(<$f)%f"
+        : >| $f
+    }
+    autoload -Uz add-zsh-hook
+    add-zsh-hook precmd _regolith_sync_news
+fi
+
 # Workspace tmuxp: completa se a pasta de trabalho existe, senão a versão enxuta (portátil)
 if [[ -n $WORKSPACE_CODE && -d $WORKSPACE_CODE && -r ~/workspace2.yaml ]]; then
     _workspace=~/workspace2.yaml
