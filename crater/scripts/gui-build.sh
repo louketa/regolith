@@ -49,7 +49,7 @@ if [ "$mode" = wsl ]; then
   mkdir -p "$win"
   # o Windows não deixa sobrescrever um exe aberto, mas deixa RENOMEAR: o novo vale na próxima abertura da janela
   swap() {
-    rm -f "$2.old" 2>/dev/null
+    rm -f "$2.old" 2>/dev/null || true # travado = é o exe de uma janela ainda aberta
     cp "$1" "$2" 2>/dev/null && return 0
     mv -f "$2" "$2.old" 2>/dev/null && cp "$1" "$2" 2>/dev/null && echo "(janela aberta: $(basename "$2") novo vale ao reabrir)" && return 0
     echo "AVISO: não consegui atualizar $(basename "$2")." >&2
