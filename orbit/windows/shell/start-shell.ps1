@@ -106,14 +106,14 @@ function Get-GameDirs {
     $vdf = 'C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf'
     if (Test-Path $vdf) {
         Select-String -Path $vdf -Pattern '"path"\s+"([^"]+)"' | ForEach-Object {
-            $dirs.Add((Join-Path ($_.Matches[0].Groups[1].Value -replace '\\\\', '\') 'steamapps\common'))
+            $dirs.Add(([IO.Path]::Combine(($_.Matches[0].Groups[1].Value -replace '\\\\', '\'), 'steamapps\common')))
         }
     }
     Get-ChildItem 'C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests\*.item' -ErrorAction SilentlyContinue | ForEach-Object {
         try { $l = (Get-Content $_ -Raw | ConvertFrom-Json).InstallLocation; if ($l -and $l -notmatch '\\UE_') { $dirs.Add($l) } } catch {}
     }
     foreach ($d in Read-List (Join-Path $cfgDir 'game-dirs.txt')) { $dirs.Add($d) }
-    @($dirs | ForEach-Object { $_.TrimEnd('\').ToLowerInvariant() + '\' } | Sort-Object -Unique)
+    @($dirs | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\').ToLowerInvariant() + '\' } | Sort-Object -Unique)
 }
 $gameExes = @(Read-List (Join-Path $cfgDir 'game-exes.txt') | ForEach-Object { $_.ToLowerInvariant() })
 $ignoreExes = @($ignoreFixed + (Read-List (Join-Path $cfgDir 'game-ignore.txt')) | ForEach-Object { $_.ToLowerInvariant() })

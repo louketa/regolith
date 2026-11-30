@@ -13,7 +13,7 @@ elif [ "$(readlink -f "$base/configuracoes")" != "$confs" ]; then
   echo "configuracoes: $base/configuracoes aponta para outro lugar; mantido"
   exit 0
 fi
-for name in settings.toml grupos.toml modos.toml wtf.toml smith.toml daily.toml ssh.toml services.toml projects tabs; do
+for name in settings.toml grupos.toml modos.toml wtf.toml smith.toml daily.toml ssh.toml services.toml qa.conf megabrain.toml projects tabs; do
   old="$base/$name"
   new="$confs/$name"
   [ -e "$old" ] || continue
@@ -27,4 +27,8 @@ for name in settings.toml grupos.toml modos.toml wtf.toml smith.toml daily.toml 
     mv "$old" "$new"
     ln -s "$new" "$old"
   fi
+done
+# estes nascem já em configuracoes/ (criados pela tela): o link na base é o que o sync da pasta privada lê
+for name in qa.conf megabrain.toml; do
+  if [ -f "$confs/$name" ] && [ ! -e "$base/$name" ]; then ln -sfn "$confs/$name" "$base/$name"; fi
 done
