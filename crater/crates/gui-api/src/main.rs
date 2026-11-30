@@ -7,6 +7,7 @@
 //! Tudo vem dos mesmos crates do TUI (services, mod-gpu, theme): aqui só há tradução para JSON.
 //! Quando o stdin fecha (a GUI saiu), o que a API subiu é derrubado, igual ao `hub`.
 
+mod conf;
 mod tabs;
 
 use anyhow::{Context, anyhow, bail};
@@ -21,7 +22,7 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::AtomicUsize;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::thread;
 use std::time::Duration;
 use theme_engine::{Ctx, palette, state};
@@ -30,7 +31,8 @@ use theme_engine::{Ctx, palette, state};
 type Feed = fn(&Api) -> Value;
 
 struct Api {
-    services: Vec<Arc<Service>>,
+    /// Relido quando o editor de configuração salva.
+    services: RwLock<Vec<Arc<Service>>>,
     out: Mutex<std::io::Stdout>,
     topics: Mutex<HashSet<String>>,
     /// Variáveis da Calc (`x = 5`, `ans`), só em memória como no TUI.
@@ -65,7 +67,7 @@ fn main() -> anyhow::Result<()> {
     fix_path(&home);
     paths::migrate(&home);
     let api = Arc::new(Api {
-        services: load_services(&home),
+        services: RwLock::new(load_services(&home)),
         out: Mutex::new(std::io::stdout()),
         topics: Mutex::new(HashSet::new()),
         calc: Mutex::new(Default::default()),
@@ -85,19 +87,18 @@ fn main() -> anyhow::Result<()> {
         // um thread por pedido: `theme set` leva segundos e não pode travar o resto
         thread::spawn(move || api.handle(&line));
     }
-    for svc in &api.services {
+    for svc in api.systems() {
         svc.kill_managed();
     }
     Ok(())
 }
 
-/// Mesmo carregamento do `hub` sem argumentos: todos os projetos de `~/.config/regolith/projects`.
+/// Mesmo carregamento do `hub` sem argumentos: todos os projetos de `configuracoes/projects`.
 fn load_services(home: &std::path::Path) -> Vec<Arc<Service>> {
-    let cfg_dir = paths::config_dir(home);
     let log_dir = paths::cache_dir(home);
     let projects = std::env::var_os("HUB_TUI_PROJECTS")
         .map(PathBuf::from)
-        .unwrap_or_else(|| cfg_dir.join("projects"));
+        .unwrap_or_else(|| paths::conf_file(home, "projects"));
     let mut names: Vec<String> = std::fs::read_dir(&projects)
         .into_iter()
         .flatten()
@@ -121,8 +122,15 @@ fn load_services(home: &std::path::Path) -> Vec<Arc<Service>> {
 }
 
 impl Api {
-    fn systems(&self) -> &[Arc<Service>] {
-        &self.services
+    fn systems(&self) -> Vec<Arc<Service>> {
+        self.services.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn reload_services(&self) {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        let fresh = load_services(&home);
+        let mut list = self.services.write().unwrap_or_else(|e| e.into_inner());
+        *list = services::merge(&list, fresh);
     }
 
     fn send(&self, value: &Value) {
@@ -169,7 +177,7 @@ impl Api {
             }
             "themes" => themes(),
             "theme_set" => theme_set(&text("name")),
-            "systems" => Ok(systems_json(&self.services)),
+            "systems" => Ok(systems_json(&self.systems())),
             "system_start" => {
                 self.service(&text("project"), &text("id"))?.start();
                 Ok(Value::Null)
@@ -200,14 +208,15 @@ impl Api {
                 Ok(json!(winpath::deepmode_enabled()))
             }
             "sysinfo" => Ok(sysinfo()),
-            other => tabs::dispatch(self, other, args)
+            other => conf::dispatch(self, other, args)
+                .or_else(|| tabs::dispatch(self, other, args))
                 .unwrap_or_else(|| bail!("comando desconhecido: {other}")),
         }
     }
 
-    fn service(&self, project: &str, id: &str) -> anyhow::Result<&Arc<Service>> {
-        self.services
-            .iter()
+    fn service(&self, project: &str, id: &str) -> anyhow::Result<Arc<Service>> {
+        self.systems()
+            .into_iter()
             .find(|s| s.project() == project && s.id() == id)
             .with_context(|| format!("sistema {project}/{id} não existe"))
     }
@@ -222,7 +231,7 @@ impl Api {
                 .unwrap_or_else(|e| e.into_inner())
                 .clone();
             let feeds: [(&str, Feed); 4] = [
-                ("systems", |a| systems_json(&a.services)),
+                ("systems", |a| systems_json(&a.systems())),
                 ("gpu", |_| gpu_json()),
                 ("pstates", |_| pstates_json()),
                 ("sysinfo", |_| sysinfo()),
@@ -337,7 +346,17 @@ fn systems_json(list: &[Arc<Service>]) -> Value {
         .filter(|s| !cfg.hides(s.project(), s.id()))
         .cloned()
         .collect();
-    Value::Array(services::statuses(&shown).iter().map(status_json).collect())
+    let groups = regolith_core::groups::Groups::load(&home);
+    Value::Array(
+        services::statuses(&shown)
+            .iter()
+            .map(|s| {
+                let mut v = status_json(s);
+                v["group"] = json!(groups.of(&s.project, &s.id));
+                v
+            })
+            .collect(),
+    )
 }
 
 // ---------- GPU ----------
@@ -450,7 +469,7 @@ mod tests {
 
     fn api() -> Api {
         Api {
-            services: Vec::new(),
+            services: RwLock::new(Vec::new()),
             out: Mutex::new(std::io::stdout()),
             topics: Mutex::new(HashSet::new()),
             calc: Mutex::new(Default::default()),

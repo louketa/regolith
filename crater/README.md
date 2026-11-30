@@ -140,7 +140,7 @@ Abrir sempre numa janela do tmux (via [tmuxp](https://tmuxp.git-pull.com/)):
 | **Global** | `[` `]` | aba anterior / próxima |
 | | `?` | ajuda: teclas globais e da aba na tela (qualquer tecla fecha) |
 | | `q`, `Ctrl+C` | sair (encerra só o que o hub iniciou) |
-| **Sistemas** | `1` `2` `,` `.` | sub-aba Produção / Local (`,` e `.` alternam) |
+| **Sistemas** | `1` `2` `,` `.` | sub-aba (grupo) pelo número (`,` e `.` alternam) |
 | **Sistemas** | `j` `k` / setas | mover |
 | | `Enter`, `Espaço` | ligar/desligar o sistema selecionado (no cabeçalho de um projeto: recolher/expandir a lista) |
 | | `h` / `l` | recolher / expandir o projeto sob o cursor (o estado não é salvo) |
@@ -182,7 +182,7 @@ projects/
     └── services.toml
 ```
 
-Cada projeto é uma seção da aba Sistemas (cabeçalho, `P` rodar tudo, `X` parar tudo): para separar ambientes, crie uma pasta por ambiente (`loja`, `loja-prod`). A lista tem duas sub-abas, **Produção | Local**: projeto cujo nome termina em `-prod` vai para Produção, os demais para Local (abre em Local).
+Cada projeto é uma seção da aba Sistemas (cabeçalho, `P` rodar tudo, `X` parar tudo): para separar ambientes, crie uma pasta por ambiente (`loja`, `loja-prod`). As sub-abas da lista são os grupos de `grupos.toml` (na aba **Criar** ou na pasta [`configuracoes/`](../configuracoes/README.md)); sem o arquivo, projeto terminado em `-prod` vai para **Produção** e o resto para **Local**.
 
 Também entram, sem rótulo de projeto, `~/.config/regolith/services.toml` e `tabs/` (ou o que você passar em `--config`/`--tabs`, que desligam a listagem automática). Há exemplos avulsos em `examples/tabs/`.
 

@@ -4,14 +4,13 @@
 
   const LABEL = { running: 'no ar', starting: 'subindo', partial: 'parcial', stopped: 'parado', unreachable: 'inalcançável' };
   const CHIP = { running: 'ok', starting: 'warn', partial: 'warn', stopped: '', unreachable: 'bad' };
-  // igual ao TUI: pasta terminando em -prod = Produção, o resto = Local
-  const group = (p) => (p.endsWith('-prod') ? 'prod' : 'local');
-
   R.views.systems = {
     label: 'Sistemas',
     icon: 'server',
     render() {
-      let tab = 'local';
+      // sub-abas = grupos do `grupos.toml` (os mesmos do TUI); cada sistema chega com o índice do seu
+      let groups = ['Produção', 'Local'];
+      let tab = 1;
       let mode = R.mode.get();
       let list = [];
       let logKey = null;
@@ -19,11 +18,18 @@
       const busy = new Set();
 
       const body = h('div');
-      const segGroup = R.seg([['local', 'Local'], ['prod', 'Produção']], 'local', (k) => { tab = k; draw(true); });
+      const segHost = h('div');
+      let segGroup = null;
+      function buildSeg() {
+        segGroup = R.seg(groups.map((name, i) => [String(i), name]), String(tab), (k) => { tab = +k; draw(true); });
+        segHost.replaceChildren(segGroup.el);
+      }
+      buildSeg();
+      R.rpc('groups').then((g) => { groups = g.list; tab = g.rest; buildSeg(); draw(true); }).catch(() => {});
       const segMode = R.mode.seg((k) => { mode = k; draw(true); });
       const total = h('p', {}, ' ');
 
-      const head = h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Sistemas'), total), h('div', { class: 'grow' }), segMode.el, segGroup.el);
+      const head = h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Sistemas'), total), h('div', { class: 'grow' }), segMode.el, segHost);
 
       // gaveta de logs
       const logPre = h('pre', {}, '');
@@ -116,15 +122,14 @@
 
       let first = true;
       function draw(animate) {
-        const shown = list.filter((s) => group(s.project) === tab);
+        const shown = list.filter((s) => s.group === tab);
         const run = list.filter((s) => s.state === 'running').length;
         total.textContent = `${run} no ar · ${list.length} cadastrados`;
-        segGroup.label('prod', `Produção · ${list.filter((s) => group(s.project) === 'prod').length}`);
-        segGroup.label('local', `Local · ${list.filter((s) => group(s.project) === 'local').length}`);
+        groups.forEach((name, i) => segGroup.label(String(i), `${name} · ${list.filter((s) => s.group === i).length}`));
         const projects = [...new Set(shown.map((s) => s.project))];
         const next = h('div');
         if (!shown.length) {
-          next.append(h('div', { class: 'empty' }, icon('server', 44), h('h2', {}, 'Nada por aqui'), h('div', {}, tab === 'prod' ? 'Projetos de produção são pastas terminando em -prod.' : 'Nenhum projeto local cadastrado.')));
+          next.append(h('div', { class: 'empty' }, icon('server', 44), h('h2', {}, 'Nada por aqui'), h('div', {}, 'Nenhum sistema neste grupo. Ajuste em Criar › Grupos.')));
         }
         for (const p of projects) {
           const mine = shown.filter((s) => s.project === p);

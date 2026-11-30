@@ -19,3 +19,4 @@ services = { path = "../services" }
 theme-engine = { path = "../theme" }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
 toml = { version = "0.9", features = ["preserve_order"] }
+dynamic = { version = "0.1.0", path = "../dynamic" }

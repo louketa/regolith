@@ -1,0 +1,7 @@
+name = "Discos"
+description = "Uso de disco"
+source = "df -h --output=target,pcent,avail | tail -n +2 | awk '{print $1\"\\t\"$2\"\\t\"$3}'"
+format = "tsv"
+view = "table"
+columns = ["montagem", "uso", "livre"]
+refresh = 30

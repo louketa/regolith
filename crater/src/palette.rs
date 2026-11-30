@@ -34,7 +34,8 @@ pub enum Action {
     /// A WTF panel: page index, then panel index inside that page.
     Panel(usize, usize),
     /// The Produção (`true`) or Local (`false`) sub-tab of Sistemas.
-    Group(bool),
+    /// Sub-tab of Sistemas (index into the groups).
+    Group(usize),
     /// The Bots panel under the Sistemas list.
     Bots,
     /// A result from outside the hub (a work item, a pull request): it carries a `Link`, see `Entry::link`.
@@ -108,6 +109,8 @@ pub struct PanelInfo {
 /// What varies with the running hub: its systems as (project, name), SSH connection names, dynamic tab titles
 /// and the panels of the WTF dashboard.
 pub struct Catalog<'a> {
+    /// Names of the Sistemas sub-tabs.
+    pub groups: &'a [String],
     pub systems: &'a [(String, String)],
     pub ssh: &'a [String],
     pub tabs: &'a [String],
@@ -328,20 +331,6 @@ pub fn entries(c: &Catalog) -> Vec<Entry> {
             Daily('r'),
         ),
         entry(
-            "Sistemas · Produção",
-            "Sistemas",
-            "1",
-            "producao prod ambiente remoto somente leitura",
-            Group(true),
-        ),
-        entry(
-            "Sistemas · Local",
-            "Sistemas",
-            "2",
-            "local dev desenvolvimento maquina",
-            Group(false),
-        ),
-        entry(
             "Sistemas · Bots",
             "Sistemas",
             "Tab",
@@ -357,6 +346,20 @@ pub fn entries(c: &Catalog) -> Vec<Entry> {
         ),
         entry("Sair", "Hub", "q", "sair fechar encerrar quit", Quit),
     ];
+    // one entry per group of `grupos.toml`, before "Sistemas · Bots"
+    let bots_at = out
+        .iter()
+        .position(|e| e.action == Bots)
+        .unwrap_or(out.len());
+    let group_entries = c.groups.iter().enumerate().map(|(i, name)| {
+        let aliases = match name.as_str() {
+            "Produção" => "producao prod ambiente remoto somente leitura",
+            "Local" => "local dev desenvolvimento maquina",
+            _ => "grupo",
+        };
+        entry(&format!("Sistemas · {name}"), "Sistemas", &(i + 1).to_string(), aliases, Group(i))
+    });
+    out.splice(bots_at..bots_at, group_entries);
     // WTF panels sit with the other screens, before the (possibly long) lists of what the hub has loaded
     let at = out
         .iter()

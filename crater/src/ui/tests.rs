@@ -123,15 +123,18 @@ fn modos_outside_wsl_keeps_tab_switching_and_quit_and_ignores_gpu_keys() {
     press(&mut app, KeyCode::Char(']'));
     assert!(
         app.tab == Tab::Ssh,
-        "] goes to the next tab (SSH is the last one)"
+        "] goes to the next tab (SSH)"
     );
+    press(&mut app, KeyCode::Char(']'));
+    assert!(app.tab == Tab::Studio, "CRIAR is the last one");
     press(&mut app, KeyCode::Char(']'));
     assert!(
         app.tab == Tab::Home,
         "] wraps around from the last tab to the first (WTF; Início is not in the cycle)"
     );
     press(&mut app, KeyCode::Char('['));
-    assert!(app.tab == Tab::Ssh);
+    assert!(app.tab == Tab::Studio);
+    press(&mut app, KeyCode::Char('['));
     press(&mut app, KeyCode::Char('['));
     assert!(app.tab == Tab::Modos);
     press(&mut app, KeyCode::Char('['));
@@ -182,7 +185,9 @@ fn wsl_tab_keys_accept_p_and_c_cedilla_besides_brackets() {
     press(&mut app, KeyCode::Char('ç'));
     assert!(app.tab == Tab::Ssh, "ç goes to the next tab");
     press(&mut app, KeyCode::Char('ç'));
+    press(&mut app, KeyCode::Char('ç'));
     assert!(app.tab == Tab::Home, "and wraps to WTF after the last one");
+    press(&mut app, KeyCode::Char('p'));
     press(&mut app, KeyCode::Char('p'));
     assert!(app.tab == Tab::Ssh, "p goes back");
     press(&mut app, KeyCode::Char('p'));
@@ -196,4 +201,22 @@ fn wsl_tab_keys_accept_p_and_c_cedilla_besides_brackets() {
     press(&mut native, KeyCode::Char('p'));
     assert!(native.tab == Tab::Modos, "outside WSL p and ç do nothing");
     assert_eq!(native.tab_keys(), "[ ]");
+}
+
+#[test]
+fn the_editor_screen_draws_lists_forms_and_typing() {
+    use ratatui::crossterm::event::KeyCode;
+    let home = std::env::temp_dir().join(format!("hub-studio-ui-{}", std::process::id()));
+    std::fs::create_dir_all(home.join(".config/regolith/configuracoes")).unwrap();
+    let mut app = modos_app(false);
+    app.tab = Tab::Studio;
+    app.studio.open(&home);
+    assert!(draw_app(&app).contains("Grupos"));
+    press(&mut app, KeyCode::Enter);
+    assert!(draw_app(&app).contains("Produção"));
+    press(&mut app, KeyCode::Enter);
+    assert!(draw_app(&app).contains("Sistemas do grupo"));
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Char('q'));
+    assert!(!app.quit && draw_app(&app).contains("Produçãoq"));
 }

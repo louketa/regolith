@@ -1,0 +1,10 @@
+# Cada [[grupo]] vira uma sub-aba de Sistemas, nesta ordem.
+# sistemas: "projeto", "projeto/sistema", um padrão ("*-prod") ou "*" (o resto).
+[[grupo]]
+nome = "Produção"
+sistemas = ["*-prod"]
+confirmar = true
+
+[[grupo]]
+nome = "Local"
+sistemas = ["*"]

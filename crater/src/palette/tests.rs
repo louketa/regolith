@@ -15,6 +15,7 @@ fn all() -> Vec<Entry> {
         ssh: &ssh,
         tabs: &tabs,
         panels: &panels(),
+        groups: &["Produção".to_string(), "Local".to_string()],
     })
 }
 
@@ -287,7 +288,7 @@ fn systems_ssh_and_tabs_are_found_by_their_names() {
     type_str(&mut p, "prod");
     assert_eq!(
         p.current().map(|e| e.action),
-        Some(Action::Group(true)),
+        Some(Action::Group(0)),
         "{:?}",
         labels(&p)
     );
@@ -414,15 +415,15 @@ fn wtf_panels_and_the_sistemas_sub_areas_are_in_the_catalog() {
         "page and panel index travel with the entry"
     );
     assert!(
-        has("Sistemas · Produção", Action::Group(true))
-            && has("Sistemas · Local", Action::Group(false))
+        has("Sistemas · Produção", Action::Group(0))
+            && has("Sistemas · Local", Action::Group(1))
             && has("Sistemas · Bots", Action::Bots)
     );
     // they sit with the screens, before the long lists of what the hub has loaded
     let pos = |a: Action| all.iter().position(|e| e.action == a).unwrap();
     assert!(
         pos(Action::Panel(1, 0)) < pos(Action::System(0))
-            && pos(Action::Group(true)) < pos(Action::System(0))
+            && pos(Action::Group(0)) < pos(Action::System(0))
     );
 }
 
@@ -434,6 +435,7 @@ fn a_single_page_dashboard_leaves_the_page_out_of_the_label() {
         ssh: &[],
         tabs: &[],
         panels: &one,
+        groups: &["Produção".to_string(), "Local".to_string()],
     });
     assert!(
         all.iter()

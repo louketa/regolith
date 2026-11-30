@@ -70,7 +70,7 @@ pub fn parse(text: &str, home: &Path) -> Result<Vec<SshEntry>, String> {
 pub fn config_path(home: &Path) -> PathBuf {
     std::env::var_os("HUB_SSH_CONFIG")
         .map(PathBuf::from)
-        .unwrap_or_else(|| paths::config_dir(home).join("ssh.toml"))
+        .unwrap_or_else(|| paths::conf_file(home, "ssh.toml"))
 }
 
 impl SshTab {

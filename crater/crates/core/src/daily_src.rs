@@ -93,7 +93,7 @@ pub fn parse_config(text: &str, home: &Path) -> Result<Config, String> {
 pub fn config_path(home: &Path) -> PathBuf {
     std::env::var_os("HUB_DAILY_CONFIG")
         .map(PathBuf::from)
-        .unwrap_or_else(|| paths::config_dir(home).join("daily.toml"))
+        .unwrap_or_else(|| paths::conf_file(home, "daily.toml"))
 }
 
 /// A missing file is the default config; a broken one is an error.

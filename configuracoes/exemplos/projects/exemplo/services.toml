@@ -1,0 +1,7 @@
+[web]
+name = "Exemplo: site local"
+description = "Servidor HTTP simples na porta 8080."
+url = "http://localhost:8080"
+ports = [8080]
+cwd = "~/"
+start = "exec python3 -m http.server 8080"

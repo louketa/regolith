@@ -11,6 +11,7 @@ fn palette(query: &str) -> Palette {
         ssh: &[],
         tabs: &[],
         panels: &[],
+        groups: &[],
     }));
     for c in query.chars() {
         p.on_key(KeyEvent::from(KeyCode::Char(c)));
@@ -126,6 +127,7 @@ fn a_wtf_panel_shows_with_its_group() {
         ssh: &[],
         tabs: &[],
         panels: &panels,
+        groups: &[],
     }));
     for c in "clima".chars() {
         p.on_key(KeyEvent::from(KeyCode::Char(c)));

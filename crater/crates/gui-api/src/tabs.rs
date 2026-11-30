@@ -501,7 +501,7 @@ fn daily_generate(api: &Api) -> anyhow::Result<Value> {
         Ok(c) => (c, None),
         Err(e) => (daily_src::Config::default(), Some(e)),
     };
-    let dirs: Vec<PathBuf> = api.services.iter().map(|s| s.cwd().to_path_buf()).collect();
+    let dirs: Vec<PathBuf> = api.systems().iter().map(|s| s.cwd().to_path_buf()).collect();
     let f = CurlFetch {
         secrets: Vec::new(),
     };

@@ -19,6 +19,23 @@ pub fn config_dir(home: &Path) -> PathBuf {
     resolve(&home.join(".config"))
 }
 
+/// Folder with the user's configuration files (`*.toml`, `projects/`, `tabs/`): the link
+/// `~/.config/regolith/configuracoes` (made by `restore.sh`, pointing at the repo's or the private
+/// `configuracoes/`); without it, `config_dir` itself.
+pub fn confs_dir(home: &Path) -> PathBuf {
+    let base = config_dir(home);
+    let confs = base.join("configuracoes");
+    if confs.is_dir() { confs } else { base }
+}
+
+/// One configuration file or folder: from `confs_dir`; a file still only in `config_dir` is used
+/// where it is; a missing one is created in `confs_dir`.
+pub fn conf_file(home: &Path, name: &str) -> PathBuf {
+    let new = confs_dir(home).join(name);
+    let old = config_dir(home).join(name);
+    if !exists(&new) && exists(&old) { old } else { new }
+}
+
 /// `~/.cache/regolith` (or the legacy folder, see `config_dir`).
 pub fn cache_dir(home: &Path) -> PathBuf {
     resolve(&home.join(".cache"))

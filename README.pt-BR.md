@@ -18,6 +18,10 @@ então o que existe numa existe na outra. Junto vêm as configs do `$HOME` que e
 <tr><td align="center">terminal</td><td align="center">janela</td></tr>
 </table>
 
+## Configurar sem editar arquivo
+
+A aba **Criar** (TUI e GUI) monta grupos, sistemas, abas novas e conexões SSH. Tudo vira TOML na pasta [`configuracoes/`](configuracoes/README.md), ignorada pelo git; há exemplos em `configuracoes/exemplos/`.
+
 ## Sistemas
 
 Cada projeto é uma pasta com um `services.toml` dizendo como subir, qual porta e onde fica o log.

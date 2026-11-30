@@ -150,6 +150,16 @@ const ASSETS: &[(&str, &str, &str)] = &[
         "text/javascript; charset=utf-8",
         include_str!("../ui/js/app.js"),
     ),
+    (
+        "js/custom.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../ui/js/custom.js"),
+    ),
+    (
+        "js/studio.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../ui/js/studio.js"),
+    ),
 ];
 
 /// Ícone 64x64 em RGBA cru (gerado de `assets/regolith.svg`).

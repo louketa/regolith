@@ -3,7 +3,8 @@
 //! so what it starts is never killed when it exits: any other pane or hub stops it. The hardware readings and
 //! graphs are shared by every window (`Feed`): one panel samples, all of them draw the same state.
 
-use crate::app::{Group, group_of, open_url};
+use crate::app::{Group, open_url};
+use regolith_core::groups::Groups;
 use crate::{home_src, inspect, projects, ssh_tab};
 use mod_gpu::Theme;
 use mod_gpu::nvidia::{GpuSample, parse_sample};
@@ -423,6 +424,7 @@ pub struct Panel {
     /// Services of the sub-tab on screen, with their last status.
     shown: Vec<(Arc<Service>, Status)>,
     group: Group,
+    groups: Groups,
     /// Cursor over the systems and then the `SHORTCUTS`, as one list.
     selected: usize,
     /// Where Ctrl+↑ goes back to after Ctrl+↓ left the systems.
@@ -462,7 +464,8 @@ impl Panel {
             history: History::default(),
             size: (40, 34),
             shown: Vec::new(),
-            group: Group::Local,
+            group: Group(Groups::default().rest()),
+            groups: Groups::default(),
             selected: 0,
             last_system: 0,
             ssh: ssh_tab::SshTab::default(),
@@ -528,7 +531,7 @@ impl Panel {
         self.shown = self
             .services
             .iter()
-            .filter(|s| group_of(s.project()) == self.group)
+            .filter(|s| self.groups.of(s.project(), s.id()) == self.group.0)
             .filter(|s| !self.settings.hides(s.project(), s.id()))
             .map(|s| (Arc::clone(s), self.status_of(s)))
             .collect();
@@ -548,10 +551,7 @@ impl Panel {
     }
 
     fn other_group(&self) -> Group {
-        match self.group {
-            Group::Local => Group::Prod,
-            Group::Prod => Group::Local,
-        }
+        Group((self.group.0 + 1) % self.groups.len().max(1))
     }
 
     fn items(&self) -> Vec<Item> {
@@ -606,7 +606,7 @@ impl Panel {
         if self.shown.get(self.selected).is_none() {
             return;
         }
-        if self.group == Group::Prod || act == Act::StopProject {
+        if self.groups.confirms(self.group.0) || act == Act::StopProject {
             self.confirm = Some(act);
         } else {
             self.run_act(act);
@@ -663,8 +663,9 @@ impl Panel {
         match code {
             KeyCode::Char('j') | KeyCode::Down => self.selected = (self.selected + 1).min(last),
             KeyCode::Char('k') | KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Char('1') => self.set_group(Group::Prod),
-            KeyCode::Char('2') => self.set_group(Group::Local),
+            KeyCode::Char(c @ '1'..='9') if (c as usize - '1' as usize) < self.groups.len() => {
+                self.set_group(Group(c as usize - '1' as usize))
+            }
             KeyCode::Tab | KeyCode::Char(',' | '.') => self.set_group(self.other_group()),
             KeyCode::Char('s') => self.ask(Act::Start),
             KeyCode::Char('x') => self.ask(Act::Stop),
@@ -728,23 +729,19 @@ impl Panel {
         out.extend(graphs.into_iter().map(|line| (line, None)));
 
         out.push((Line::default(), None));
-        let tab = |name: &str, group: Group| {
-            let span = name.to_string();
-            if self.group == group {
+        let mut header = vec![" SISTEMAS  ".fg(th.accent).bold()];
+        for (i, group) in self.groups.list().iter().enumerate() {
+            if i > 0 {
+                header.push(" | ".fg(th.muted));
+            }
+            let span = group.nome.clone();
+            header.push(if self.group.0 == i {
                 span.fg(th.accent).bold().underlined()
             } else {
                 span.fg(th.muted)
-            }
-        };
-        out.push((
-            Line::from(vec![
-                " SISTEMAS  ".fg(th.accent).bold(),
-                tab("Produção", Group::Prod),
-                " | ".fg(th.muted),
-                tab("Local", Group::Local),
-            ]),
-            Some(Click::Group),
-        ));
+            });
+        }
+        out.push((Line::from(header), Some(Click::Group)));
         if self.shown.is_empty() {
             out.push((Line::from(" nenhum sistema".fg(th.muted)), None));
         }
@@ -1027,10 +1024,9 @@ fn follow(go: Go, home: &Path, pane: Option<&str>) {
 }
 
 fn all_systems(home: &Path) -> anyhow::Result<Vec<Arc<Service>>> {
-    let cfg_dir = paths::config_dir(home);
     let projects_dir = std::env::var_os("HUB_TUI_PROJECTS")
         .map(Into::into)
-        .unwrap_or_else(|| cfg_dir.join("projects"));
+        .unwrap_or_else(|| paths::conf_file(home, "projects"));
     let log_dir = paths::cache_dir(home);
     let root = std::env::current_dir()?;
     let mut loaded = projects::Loaded::default();
@@ -1110,6 +1106,8 @@ fn connect(entry: &ssh_tab::SshEntry, home: &Path, pane: Option<&str>) -> Result
 pub fn run(home: &Path) -> anyhow::Result<()> {
     let mut panel = Panel::new(all_systems(home)?);
     let settings_file = settings::path(home);
+    panel.groups = Groups::load(home);
+    panel.group = Group(panel.groups.rest());
     panel.ssh = ssh_tab::SshTab::load(&ssh_tab::config_path(home), home);
     let pane = std::env::var("TMUX_PANE").ok();
     let mut feed = Feed::new(home);

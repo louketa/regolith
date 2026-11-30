@@ -1,0 +1,6 @@
+# O que é seu não sobe: só o LEIAME e os exemplos são versionados.
+*
+!.gitignore
+!README.md
+!exemplos/
+!exemplos/**

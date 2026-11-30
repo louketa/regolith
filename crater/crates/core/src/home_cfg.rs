@@ -536,7 +536,7 @@ pub fn config_path() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    paths::config_dir(&home).join("wtf.toml")
+    paths::conf_file(&home, "wtf.toml")
 }
 
 /// Built-in Mr Smith layout (the Claude Code dashboard).
@@ -550,7 +550,7 @@ pub fn smith_config_path() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    paths::config_dir(&home).join("smith.toml")
+    paths::conf_file(&home, "smith.toml")
 }
 
 /// A missing file is not an error: the built-in layout is used.

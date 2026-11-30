@@ -77,6 +77,8 @@ if [ -n "$PRIVATE" ]; then
   fi
   echo "privado: aplicado de $PRIVATE"
 fi
+# pasta configuracoes/ do clone (o que o regolith lê); depois de aplicar o privado, para já ligar o que veio dele
+"$PWD/../scripts/configuracoes.sh"
 # Arch nativo: configs do desktop (niri, openbox, rofi). No WSL nada disso se aplica. /etc/greetd fica só como referência
 # (linux/system/), porque precisa de root: aplique à mão se precisar.
 if [ "$IS_WSL" = 0 ] && [ -d linux/home ]; then

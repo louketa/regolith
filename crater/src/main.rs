@@ -20,6 +20,8 @@ mod projects;
 mod session;
 mod settings_ui;
 mod shell;
+mod studio;
+mod studio_ui;
 mod shell_ui;
 mod slide;
 mod prospect_ui;
@@ -75,6 +77,7 @@ fn start_screen(key: &str) -> (Tab, Option<mod_gpu::Tab>) {
         "ssh" => (Tab::Ssh, None),
         "prospeccao" => (Tab::Prospect, None),
         "calc" => (Tab::Calc, None),
+        "criar" => (Tab::Studio, None),
         _ => (Tab::Start, None),
     }
 }
@@ -104,6 +107,7 @@ fn main() -> anyhow::Result<()> {
             "prospeccao" => (tab, tab_given) = (Tab::Prospect, true),
             "daily" => (tab, tab_given) = (Tab::Daily, true),
             "calc" | "calculadora" => (tab, tab_given) = (Tab::Calc, true),
+            "criar" => (tab, tab_given) = (Tab::Studio, true),
             "gpu" => (tab, modo_section, tab_given) = (Tab::Modos, Some(mod_gpu::Tab::Gpu), true),
             "pstates" | "p-states" => {
                 (tab, modo_section, tab_given) = (Tab::Modos, Some(mod_gpu::Tab::Pstates), true)
@@ -134,38 +138,44 @@ fn main() -> anyhow::Result<()> {
         (tab, modo_section) = start_screen(&settings.inicio);
     }
     let log_dir = paths::cache_dir(&home);
-    let cfg_dir = paths::config_dir(&home);
     let projects_dir = std::env::var_os("HUB_TUI_PROJECTS")
         .map(PathBuf::from)
-        .unwrap_or_else(|| cfg_dir.join("projects"));
+        .unwrap_or_else(|| paths::conf_file(&home, "projects"));
     let explicit = config.is_some() || tabs_dir.is_some();
-
-    let mut loaded = projects::Loaded::default();
-    // Bare `hub` shows every project; naming projects or giving a registry narrows it.
-    let names = if wanted.is_empty() && !explicit {
-        projects::list(&projects_dir)
-    } else {
-        wanted
+    // A registry/tabs folder of one's own (flags, env or the config folder) joins without a project label.
+    let config = config.unwrap_or_else(|| paths::conf_file(&home, "services.toml"));
+    let tabs_dir = tabs_dir.unwrap_or_else(|| paths::conf_file(&home, "tabs"));
+    // the editor calls this again after saving
+    let load = move || -> anyhow::Result<projects::Loaded> {
+        let mut loaded = projects::Loaded::default();
+        // Bare `hub` shows every project; naming projects or giving a registry narrows it.
+        let names = if wanted.is_empty() && !explicit {
+            projects::list(&projects_dir)
+        } else {
+            wanted.clone()
+        };
+        for name in &names {
+            loaded.add_project(&projects_dir, name, &root, &log_dir)?;
+        }
+        // an explicit --config must exist; the default one is optional (`hub gpu` works without any registry)
+        let config_ok = config.exists() || explicit_config;
+        loaded.add(
+            "",
+            config_ok.then_some(config.as_path()),
+            &tabs_dir,
+            &root,
+            &log_dir,
+        )?;
+        Ok(loaded)
     };
-    for name in &names {
-        loaded.add_project(&projects_dir, name, &root, &log_dir)?;
-    }
-    // A registry/tabs folder of one's own (flags, env or ~/.config/regolith) joins without a project label.
-    let config = config.unwrap_or_else(|| cfg_dir.join("services.toml"));
-    let tabs_dir = tabs_dir.unwrap_or_else(|| cfg_dir.join("tabs"));
-    // an explicit --config must exist; the default one is optional (`hub gpu` works without any registry)
-    let config_ok = config.exists() || explicit_config;
-    loaded.add(
-        "",
-        config_ok.then_some(config.as_path()),
-        &tabs_dir,
-        &root,
-        &log_dir,
-    )?;
+    let loaded = load()?;
 
     let mut app = App::new(loaded.services, tab, loaded.manifests);
     app.settings = settings;
     app.settings_file = Some(settings_file);
+    app.groups = regolith_core::groups::Groups::load(&home);
+    app.reloader = Some(Box::new(load));
+    app.select_start_group();
     app.apply_hidden();
     app.apply_features();
     if only_config {

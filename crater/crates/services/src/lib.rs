@@ -39,7 +39,7 @@ pub struct Status {
     pub activity: Option<&'static str>,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, Debug, PartialEq)]
 #[serde(default)]
 struct Config {
     name: Option<String>,
@@ -108,6 +108,19 @@ pub fn statuses(list: &[Arc<Service>]) -> Vec<Status> {
             })
             .collect()
     })
+}
+
+/// After the registry files change: unchanged systems keep their instance (and the process this one
+/// manages); a changed one that is running keeps the old definition until it stops.
+pub fn merge(old: &[Arc<Service>], new: Vec<Arc<Service>>) -> Vec<Arc<Service>> {
+    new.into_iter()
+        .map(|n| {
+            old.iter()
+                .find(|o| o.project == n.project && o.id == n.id)
+                .filter(|o| (o.cfg == n.cfg && o.cwd == n.cwd) || Service::child_alive(&mut o.lock()))
+                .map_or(n, Arc::clone)
+        })
+        .collect()
 }
 
 pub fn port_open(port: u16) -> bool {

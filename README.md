@@ -21,6 +21,10 @@ The interface is in Portuguese, since it's built for me first.
 <tr><td align="center">terminal</td><td align="center">window</td></tr>
 </table>
 
+## Configure without editing files
+
+The **Criar** tab (TUI and GUI) builds groups, systems, new tabs and SSH connections. Everything is stored as TOML in [`configuracoes/`](configuracoes/README.md), which git ignores; see `configuracoes/exemplos/`. The interface is in Portuguese.
+
 ## Systems
 
 Each project is a folder with a `services.toml` that says how to start it, which port it uses and where the log goes.

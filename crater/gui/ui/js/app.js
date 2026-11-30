@@ -1,7 +1,7 @@
 // casca: barra de título, trilho lateral, roteador com transições, conexão com o WSL
 (() => {
   const { h, icon, $ } = R;
-  const ORDER = ['home', 'wtf', 'smith', 'systems', 'gpu', 'bots', 'daily', 'ssh', 'calc', 'themes', 'prospect', 'settings'];
+  const ORDER = ['home', 'wtf', 'smith', 'systems', 'gpu', 'bots', 'daily', 'ssh', 'calc', 'themes', 'prospect', 'custom', 'studio', 'settings'];
   // chaves da tela inicial (settings.toml, as mesmas do TUI) -> rota da GUI
   const START = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', calc: 'calc' };
   const view = $('#view');
@@ -46,7 +46,7 @@
     rail.append(b);
   });
   // trilho do jeito escolhido: ordem e abas ocultas do settings.toml; Bots e Prospecção só quando existem
-  const KEY = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', calc: 'calc', temas: 'themes', prospeccao: 'prospect' };
+  const KEY = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', calc: 'calc', temas: 'themes', prospeccao: 'prospect', criar: 'studio' };
   R.onSettings = () => {
     const s = R.settings;
     const order = (s.abas_ordem || []).map((k) => KEY[k]).filter(Boolean);
@@ -54,8 +54,9 @@
     const off = new Set((s.abas_ocultas || []).map((k) => KEY[k]));
     if (s.bots === false) off.add('bots');
     if (!(s.recursos || []).includes('prospeccao')) off.add('prospect');
+    if (!R.hasCustom) off.add('custom');
     for (const [k, b] of Object.entries(items)) b.style.display = off.has(k) ? 'none' : '';
-    if (off.has(current)) R.go('settings');
+    if (off.has(current) && current !== 'custom') R.go('settings');
     movePill();
   };
   R.onSettings();
@@ -166,5 +167,6 @@
     R.loadThemes().catch(() => {});
     R.host('host');
     R.rpc('settings').then((d) => R.applySettings(d.values)).catch(() => {});
+    R.refreshCustom().catch(() => {});
   })();
 })();

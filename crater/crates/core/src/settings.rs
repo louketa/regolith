@@ -22,7 +22,7 @@ pub const SCREENS: [(&str, &str); 8] = [
 ];
 
 /// Abas que podem ser escondidas e reordenadas: `(chave, rótulo)`. Config fica sempre.
-pub const TABS: [(&str, &str); 11] = [
+pub const TABS: [(&str, &str); 12] = [
     ("home", "Início"),
     ("wtf", "WTF"),
     ("smith", "Mr Smith"),
@@ -34,6 +34,7 @@ pub const TABS: [(&str, &str); 11] = [
     ("calc", "Calc"),
     ("temas", "Temas"),
     ("prospeccao", "Prospecção"),
+    ("criar", "Criar"),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,7 +74,7 @@ impl Default for Settings {
 }
 
 pub fn path(home: &Path) -> PathBuf {
-    paths::config_dir(home).join("settings.toml")
+    paths::conf_file(home, "settings.toml")
 }
 
 impl Settings {
@@ -90,6 +91,8 @@ impl Settings {
     }
 
     pub fn save(&self, file: &Path) -> anyhow::Result<()> {
+        // um link (a pasta configuracoes) continua sendo link: grava no destino
+        let file = &std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).with_context(|| format!("criando {}", dir.display()))?;
         }

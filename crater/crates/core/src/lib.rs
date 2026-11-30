@@ -4,7 +4,9 @@
 pub mod agents_src;
 pub mod bots_tab;
 pub mod calc_src;
+pub mod confedit;
 pub mod daily_src;
+pub mod groups;
 pub mod home_cfg;
 pub mod home_src;
 pub mod inspect;

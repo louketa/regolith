@@ -1,0 +1,3 @@
+[servidor]
+name = "Servidor de exemplo"
+args = ["usuario@example.com"]

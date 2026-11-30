@@ -1,4 +1,4 @@
-use crate::app::{App, Group, Row, Tab, project_label};
+use crate::app::{App, Row, Tab, project_label};
 use crate::inspect::Tool;
 use dynamic::View;
 use mod_gpu::Theme;
@@ -203,6 +203,7 @@ fn draw_tab(f: &mut Frame, app: &App) {
         Tab::Prospect => return crate::prospect_ui::draw(f, app, &th),
         Tab::Daily => return crate::daily_ui::draw(f, app, &th),
         Tab::Calc => return crate::calc_ui::draw(f, app, &th),
+        Tab::Studio => return crate::studio_ui::draw(f, app, &th),
         Tab::Settings => return crate::settings_ui::draw(f, app, &th),
         Tab::Modos if !app.wsl => return draw_modos_unavailable(f, app, &th),
         Tab::Modos => {
@@ -307,7 +308,7 @@ fn draw_tab(f: &mut Frame, app: &App) {
     f.render_widget(block, left);
     let [subtabs, list_area] =
         Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(inner);
-    f.render_widget(Paragraph::new(group_strip(app.group, &th)), subtabs);
+    f.render_widget(Paragraph::new(group_strip(app, &th)), subtabs);
     f.render_stateful_widget(
         List::new(items).highlight_style(th.selected()),
         list_area,
@@ -403,19 +404,19 @@ pub(crate) fn spinner() -> &'static str {
     FRAMES[(ms / 80) as usize % FRAMES.len()]
 }
 
-/// `Produção | Local` header of the Systems list: the group in view in accent, the other muted.
-fn group_strip(active: Group, th: &Theme) -> Line<'static> {
+/// `Produção | Local` (the groups of `grupos.toml`) header of the Systems list: the group in view in accent, the other muted.
+fn group_strip(app: &App, th: &Theme) -> Line<'static> {
     let mut spans = Vec::new();
-    for (i, group) in Group::ALL.into_iter().enumerate() {
+    for (i, group) in app.groups.list().iter().enumerate() {
         if i > 0 {
             spans.push(Span::styled(" | ", th.muted()));
         }
-        let style = if group == active {
+        let style = if i == app.group.0 {
             th.bold(th.accent)
         } else {
             th.muted()
         };
-        spans.push(Span::styled(group.label(), style));
+        spans.push(Span::styled(group.nome.clone(), style));
     }
     Line::from(spans)
 }
@@ -450,7 +451,7 @@ fn draw_status_line(f: &mut Frame, app: &App, th: &Theme, help: Rect) {
                 ("j/k", "mover"),
                 ("⏎", "ativar/desativar · recolher"),
                 ("h/l", "recolher/expandir"),
-                ("1/2 , .", "Produção/Local"),
+                ("1/2 , .", "grupos"),
                 ("s", "iniciar"),
                 ("x", "parar"),
                 ("P/X", "projeto todo"),
@@ -560,7 +561,7 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
                 ("j/k ↑↓", "mover"),
                 ("⏎ espaço", "ligar/desligar (no cabeçalho: recolher)"),
                 ("h/l ←→", "recolher / expandir o projeto"),
-                ("1 / 2", "sub-aba Produção / Local (`,` ou `.` alternam)"),
+                ("1 / 2", "sub-aba (grupo) pelo número (`,` ou `.` alternam)"),
                 ("s / x", "iniciar / parar"),
                 ("P / X", "projeto todo (X pede y/n)"),
                 ("o", "abrir no navegador"),
@@ -655,6 +656,17 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
                 ("g i", "pôr no grupo / disparar ou parar"),
                 ("w + -", "canal e intervalo do grupo"),
                 ("v ⏎", "filtrar status / detalhes"),
+            ],
+        ),
+        Tab::Studio => (
+            "CRIAR",
+            vec![
+                ("j/k ⏎", "escolher o tipo e o item"),
+                ("n d", "novo / apagar"),
+                ("J K", "ordem dos grupos"),
+                ("s", "salvar o formulário"),
+                ("Ctrl+S", "fechar um campo de várias linhas"),
+                ("Esc", "voltar"),
             ],
         ),
         Tab::Settings => (

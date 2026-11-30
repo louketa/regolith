@@ -1129,18 +1129,18 @@ fn the_palette_lists_every_wtf_panel_of_the_loaded_dashboard() {
 fn sistemas_sub_areas_switch_the_group_and_the_focus() {
     use crate::palette::Action;
     let mut app = systems_app(&["acme", "acme-prod"]);
-    app.palette_run(Action::Group(true));
+    app.palette_run(Action::Group(0));
     assert!(app.tab == Tab::Systems && app.group == Group::Prod && app.focus == Focus::Systems);
     app.palette_run(Action::Bots);
     assert!(app.tab == Tab::Systems && app.focus == Focus::Bots);
-    app.palette_run(Action::Group(false));
+    app.palette_run(Action::Group(1));
     assert!(
         app.group == Group::Local && app.focus == Focus::Systems,
         "choosing a group gives the list the keyboard back"
     );
 
     let mut app = app_on(Tab::Smith);
-    app.palette_run(Action::Group(true));
+    app.palette_run(Action::Group(0));
     assert!(app.tab == Tab::Systems, "from any other tab");
 }
 

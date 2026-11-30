@@ -11,6 +11,7 @@ use crate::session::Session;
 use crate::shell::Shell;
 use crate::ssh_tab::SshTab;
 use crate::themes::Themes;
+use regolith_core::groups::Groups;
 use bot_worker::http::{Curl, CurlFetch};
 use dynamic::{LoadError, Manifest};
 use mod_gpu::{Msg, Popup, Shared, Tab as ModoTab};
@@ -55,6 +56,8 @@ pub enum Tab {
     Calc,
     /// Not in the tab strip: opened with `,`; `Esc`/`q`/`,` go back (the settings shared with the GUI).
     Settings,
+    /// Editor de configuração (grupos, sistemas, abas, SSH, arquivos).
+    Studio,
     /// Index into `App::dyn_tabs`.
     Dynamic(usize),
     /// Index into `App::sessions` (an embedded lazygit/lazydocker).
@@ -88,50 +91,43 @@ pub enum Row {
     Service(usize),
 }
 
-/// Sub-tab of the Systems list: production projects (name ends in `-prod`) or everything else.
+/// Sub-tab of the Systems list: index into the groups of `grupos.toml`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Group {
-    Prod,
-    Local,
-}
+pub struct Group(pub usize);
 
+/// The two groups of the default registry (no `grupos.toml`).
+#[cfg(test)]
+#[allow(non_upper_case_globals)]
 impl Group {
-    /// Order of the sub-tabs on screen.
-    pub const ALL: [Group; 2] = [Group::Prod, Group::Local];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Group::Prod => "Produção",
-            Group::Local => "Local",
-        }
-    }
-
-    pub fn other(self) -> Self {
-        match self {
-            Group::Prod => Group::Local,
-            Group::Local => Group::Prod,
-        }
-    }
+    pub const Prod: Group = Group(0);
+    pub const Local: Group = Group(1);
 }
 
-/// `acme-prod` is Produção; any other project (or none) is Local.
+#[cfg(test)]
 pub fn group_of(project: &str) -> Group {
-    if project.ends_with("-prod") {
-        Group::Prod
-    } else {
-        Group::Local
-    }
+    Group(Groups::default().of(project, ""))
 }
 
-/// Visible rows for the systems of `group`, grouped by project (in order); collapsed projects keep only their header.
-/// `Row` indices stay global (into `projects`).
+#[cfg(test)]
 pub fn rows(projects: &[&str], collapsed: &HashSet<String>, group: Group) -> Vec<Row> {
+    let shown: Vec<usize> = (0..projects.len())
+        .filter(|&i| group_of(projects[i]) == group)
+        .collect();
+    let mine: Vec<&str> = shown.iter().map(|&i| projects[i]).collect();
+    rows_of(&mine, collapsed)
+        .into_iter()
+        .map(|r| match r {
+            Row::Header(i) => Row::Header(shown[i]),
+            Row::Service(i) => Row::Service(shown[i]),
+        })
+        .collect()
+}
+
+/// Visible rows of the systems on screen, grouped by project (in order); collapsed projects keep only their header.
+pub fn rows_of(projects: &[&str], collapsed: &HashSet<String>) -> Vec<Row> {
     let mut out = Vec::new();
     let mut last = None;
     for (i, p) in projects.iter().enumerate() {
-        if group_of(p) != group {
-            continue;
-        }
         if last != Some(*p) {
             last = Some(*p);
             out.push(Row::Header(i));
@@ -235,6 +231,11 @@ pub struct App {
     pub on_header: bool,
     /// Sub-tab of the Systems list in view; the cursor never rests on a system of the other one.
     pub group: Group,
+    /// Sub-tabs of Sistemas (`grupos.toml`).
+    pub groups: Groups,
+    /// Rereads the registry from disk (set by `main`); the editor calls it after saving.
+    pub reloader: Option<Box<dyn Fn() -> anyhow::Result<crate::projects::Loaded>>>,
+    pub studio: crate::studio::Studio,
     /// Projects folded in the Systems list.
     pub collapsed: HashSet<String>,
     /// Project awaiting a y/n before all of its systems are stopped.
@@ -381,7 +382,10 @@ impl App {
             services,
             selected: 0,
             on_header: false,
-            group: Group::Local,
+            groups: Groups::default(),
+            reloader: None,
+            studio: Default::default(),
+            group: Group(Groups::default().rest()),
             collapsed: HashSet::new(),
             confirm_stop: None,
             focus: Focus::Systems,
@@ -394,15 +398,59 @@ impl App {
             last_refresh: Instant::now() - REFRESH_EVERY,
         };
         app.rebuild_tabs();
-        // opens on Local, or on Produção when that is all there is
-        let only_prod = !app.services.is_empty()
-            && app
-                .services
-                .iter()
-                .all(|s| group_of(s.project()) == Group::Prod);
-        app.select_group(if only_prod { Group::Prod } else { Group::Local });
+        app.select_start_group();
         app.set_tab(tab);
         app
+    }
+
+    /// The group of system `i`.
+    pub fn group_at(&self, i: usize) -> Option<Group> {
+        let s = self.services.get(i)?;
+        Some(Group(self.groups.of(s.project(), s.id())))
+    }
+
+    /// Opens on the catch-all group (Local), or on the first one with systems when it is empty.
+    pub fn select_start_group(&mut self) {
+        let has = |g: usize| (0..self.services.len()).any(|i| self.group_at(i) == Some(Group(g)));
+        let rest = self.groups.rest();
+        let group = if has(rest) {
+            rest
+        } else {
+            (0..self.groups.len()).find(|&g| has(g)).unwrap_or(rest)
+        };
+        self.select_group(Group(group));
+    }
+
+    /// The next sub-tab, wrapping.
+    fn next_group(&self, step: usize) -> Group {
+        Group((self.group.0 + step) % self.groups.len().max(1))
+    }
+
+    /// After the editor changes files: groups, systems, tabs, SSH and the WTF are read again.
+    pub fn reload_config(&mut self) -> anyhow::Result<()> {
+        let home = home_dir();
+        self.groups = Groups::load(&home);
+        self.ssh.reload();
+        if let Some(load) = &self.reloader {
+            let loaded = load()?;
+            self.services = services::merge(&self.services, loaded.services);
+            *self.statuses.lock().unwrap_or_else(|e| e.into_inner()) =
+                self.services.iter().map(|s| s.pending_status()).collect();
+            // a probe still running holds the old list: its answer goes to the old mutex
+            let fresh = self.services.iter().map(|s| s.pending_status()).collect();
+            self.statuses = Arc::new(Mutex::new(fresh));
+            self.refreshing = Arc::new(Mutex::new(false));
+            self.dyn_tabs = dyn_tab::group(loaded.manifests);
+            (self.dyn_tx, self.dyn_rx) = mpsc::channel();
+        }
+        self.menu = None;
+        self.confirm_stop = None;
+        self.collapsed.clear();
+        (self.selected, self.on_header) = (0, false);
+        self.rebuild_tabs();
+        self.select_start_group();
+        self.refresh_soon();
+        Ok(())
     }
 
     fn rebuild_tabs(&mut self) {
@@ -420,6 +468,7 @@ impl App {
         if self.settings.has(regolith_core::prospect::FEATURE) {
             fixed.push((Tab::Prospect, "prospeccao"));
         }
+        fixed.push((Tab::Studio, "criar"));
         // abas escondidas saem da faixa; a ordem escolhida (se houver) vence a padrão
         fixed.retain(|(_, k)| !self.settings.tab_hidden(k));
         if !self.settings.abas_ordem.is_empty() {
@@ -491,6 +540,7 @@ impl App {
             Tab::Prospect => "PROSPECÇÃO".into(),
             Tab::Daily => "DAILY".into(),
             Tab::Calc => "CALC".into(),
+            Tab::Studio => "CRIAR".into(),
             Tab::Settings => "CONFIG".into(),
             Tab::Dynamic(i) => self.dyn_tabs[i].title.clone(),
             Tab::Session(i) => self.sessions[i].launch.label.clone(),
@@ -513,6 +563,9 @@ impl App {
         }
         self.tab = tab;
         self.notice = None;
+        if tab == Tab::Studio {
+            self.studio.open(home_dir());
+        }
         if tab == Tab::Prospect {
             self.prospect.reload(home_dir());
         }
@@ -561,6 +614,14 @@ impl App {
     pub fn open_settings_only(&mut self) {
         self.open_settings();
         self.quit_on_settings_close = true;
+    }
+
+    fn studio_key(&mut self, key: KeyEvent) {
+        if self.studio.on_key(key)
+            && let Err(e) = self.reload_config()
+        {
+            self.studio.status = Some((format!("salvo, mas não recarregou: {e:#}"), false));
+        }
     }
 
     /// Keys of the CONFIG screen: it owns every key, like the calculator.
@@ -1213,7 +1274,7 @@ impl App {
     /// `s` jumps to Systems from the tabs where it has no other job (a dynamic tab's own `s` action wins).
     fn s_goes_to_systems(&self) -> bool {
         match self.tab {
-            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily => true,
+            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
             Tab::Dynamic(i) => self.dyn_free_key(i, 's'),
             _ => false,
         }
@@ -1241,7 +1302,7 @@ impl App {
         match self.tab {
             Tab::Themes | Tab::Session(_) | Tab::Calc | Tab::Settings => false,
             Tab::Prospect => !self.prospect.editing,
-            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily => true,
+            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
             Tab::Modos => matches!(self.modo.popup, Popup::None),
             Tab::Dynamic(i) => self.dyn_free_key(i, key),
             // the Bots setup card is not a reason to hold the keys back: it ignores every key
@@ -1330,11 +1391,13 @@ impl App {
                     })
             })
             .collect();
+        let groups: Vec<String> = self.groups.list().iter().map(|g| g.nome.clone()).collect();
         let mut entries = palette::entries(&Catalog {
             systems: &systems,
             ssh: &ssh,
             tabs: &tabs,
             panels: &panels,
+            groups: &groups,
         });
         if !self.bots_on() {
             entries.retain(|e| !matches!(e.action, Action::Bots));
@@ -1397,8 +1460,8 @@ impl App {
                     self.set_tab(Tab::Home);
                 }
             }
-            Action::Group(prod) => {
-                self.select_group(if prod { Group::Prod } else { Group::Local });
+            Action::Group(i) => {
+                self.select_group(Group(i));
                 self.focus = Focus::Systems;
                 self.set_tab(Tab::Systems);
             }
@@ -1466,7 +1529,7 @@ impl App {
             return;
         };
         self.collapsed.remove(&project);
-        self.group = group_of(&project);
+        self.group = self.group_at(i).unwrap_or(self.group);
         (self.selected, self.on_header, self.focus) = (i, false, Focus::Systems);
         self.set_tab(Tab::Systems);
     }
@@ -1610,11 +1673,13 @@ impl App {
 
     /// After the hidden systems change: never leave the cursor, or the sub-tab, on something not shown.
     pub fn apply_hidden(&mut self) {
-        if self.rows().is_empty() {
-            self.group = self.group.other();
-            if self.rows().is_empty() {
-                self.group = self.group.other();
+        let start = self.group;
+        for step in 0..self.groups.len() {
+            self.group = Group((start.0 + step) % self.groups.len());
+            if !self.rows().is_empty() {
+                break;
             }
+            self.group = start;
         }
         if self.selected_in_view().is_none() {
             self.select_group(self.group);
@@ -1645,7 +1710,7 @@ impl App {
     fn selected_in_view(&self) -> Option<&Arc<Service>> {
         self.services
             .get(self.selected)
-            .filter(|s| group_of(s.project()) == self.group && !self.is_hidden(self.selected))
+            .filter(|_| self.group_at(self.selected) == Some(self.group) && !self.is_hidden(self.selected))
     }
 
     fn current_project(&self) -> Option<String> {
@@ -1654,10 +1719,10 @@ impl App {
 
     pub fn rows(&self) -> Vec<Row> {
         let shown: Vec<usize> = (0..self.services.len())
-            .filter(|&i| !self.is_hidden(i))
+            .filter(|&i| !self.is_hidden(i) && self.group_at(i) == Some(self.group))
             .collect();
         let projects: Vec<&str> = shown.iter().map(|&i| self.services[i].project()).collect();
-        rows(&projects, &self.collapsed, self.group)
+        rows_of(&projects, &self.collapsed)
             .into_iter()
             .map(|r| match r {
                 Row::Header(i) => Row::Header(shown[i]),
@@ -1860,6 +1925,15 @@ impl App {
             self.settings_key(key);
             return;
         }
+        // dentro do editor as letras são texto
+        if self.tab == Tab::Studio && self.studio.capturing() {
+            if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
+                self.quit = true;
+            } else {
+                self.studio_key(key);
+            }
+            return;
+        }
         // the calculator takes every other key: `q`, `s`, `/`, `[` are part of an expression
         if self.tab == Tab::Calc {
             self.calc_key(key);
@@ -1931,6 +2005,14 @@ impl App {
             self.ssh_key(key);
             return;
         }
+        if self.tab == Tab::Studio {
+            if key.code == KeyCode::Char('q') || ctrl_c {
+                self.quit = true;
+            } else {
+                self.studio_key(key);
+            }
+            return;
+        }
         if self.tab == Tab::Daily {
             self.daily_key(key);
             return;
@@ -1985,9 +2067,11 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => self.move_cursor(-1),
             KeyCode::Char('h') | KeyCode::Left => self.fold(Some(true)),
             KeyCode::Char('l') | KeyCode::Right => self.fold(Some(false)),
-            KeyCode::Char('1') => self.select_group(Group::Prod),
-            KeyCode::Char('2') => self.select_group(Group::Local),
-            KeyCode::Char(',' | '.') => self.select_group(self.group.other()),
+            KeyCode::Char(c @ '1'..='9') if (c as usize - '1' as usize) < self.groups.len() => {
+                self.select_group(Group(c as usize - '1' as usize))
+            }
+            KeyCode::Char('.') => self.select_group(self.next_group(1)),
+            KeyCode::Char(',') => self.select_group(self.next_group(self.groups.len().saturating_sub(1))),
             KeyCode::Char('s') => self.start_selected(),
             KeyCode::Char('x') => self.stop_selected(),
             // on a project header Enter/Space fold it; on a system they flip it on/off
