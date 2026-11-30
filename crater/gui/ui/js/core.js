@@ -379,23 +379,62 @@
     return el;
   };
   // alça que esconde uma coluna inteira. Vai no `.md`, encostada na coluna (antes dela se for a da direita, depois se
-  // for a da esquerda). A da direita responde à tecla `p`.
-  R.sideHandle = (side, id, title, left = false) => {
-    let closed = folded.get(id);
-    const arrow = h('span', { 'aria-hidden': 'true' });
-    const label = h('span', { class: 'side-title' }, title);
-    const btn = h('button', { class: 'side-handle' + (left ? ' left' : ''), onclick: () => { closed = !closed; folded.set(id, closed); apply(); } }, arrow, label);
+  // for a da esquerda). Recolhe qualquer uma das duas colunas vizinhas (nunca as duas): `‹` empurra a divisória para a
+  // esquerda, `›` para a direita. `other` é o nome da coluna do outro lado. A da direita responde à tecla `p`.
+  R.sideHandle = (side, id, title, left = false, other = 'principal') => {
+    const oid = id + '.outro';
+    // qual coluna está fechada: 'side', 'other' ou ''
+    let shut = folded.get(id) ? 'side' : folded.get(oid) ? 'other' : '';
+    const L = left ? 'side' : 'other';
+    const Rt = left ? 'other' : 'side';
+    const set = (v) => {
+      shut = v;
+      folded.set(id, v === 'side');
+      folded.set(oid, v === 'other');
+      apply();
+    };
+    const toLeft = () => set(shut === Rt ? '' : L);
+    const toRight = () => set(shut === L ? '' : Rt);
+    const bL = h('button', { class: 'side-arrow', onclick: (e) => { e.stopPropagation(); toLeft(); } }, '‹');
+    const bR = h('button', { class: 'side-arrow', onclick: (e) => { e.stopPropagation(); toRight(); } }, '›');
+    const label = h('span', { class: 'side-title' });
+    // fechada, a faixa inteira reabre
+    const el = h('div', { class: 'side-handle' + (left ? ' left' : ''), onclick: () => { if (shut) set(''); } }, bL, label, bR);
+    el.toggleSide = () => set(shut === 'side' ? '' : 'side');
+    const name = (w) => (w === 'side' ? title : other);
+    // uma coluna pode ser vizinha de duas alças (ex.: o meio da Prospecção): cada alça só liga ou desliga a sua marca
+    const mark = (node, cls, on) => {
+      const by = (node['_' + cls] ||= new Set());
+      if (on) by.add(id);
+      else by.delete(id);
+      node.classList.toggle(cls, by.size > 0);
+    };
+    const tip = (b, w, opening) => {
+      const what = `${opening ? 'Abrir' : 'Recolher'} ${name(w)}${w === 'side' && !left ? ' (p)' : ''}`;
+      b.title = what;
+      b.setAttribute('aria-label', what);
+    };
     function apply() {
-      side.classList.toggle('side-closed', closed);
-      btn.classList.toggle('closed', closed);
-      arrow.textContent = closed !== left ? '‹' : '›';
-      const what = `${closed ? 'Abrir' : 'Recolher'} ${title}${left ? '' : ' (p)'}`;
-      btn.setAttribute('aria-label', what);
-      btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
-      btn.title = what;
+      // a outra coluna só existe no DOM depois que a alça entra no `.md`
+      const peer = left ? el.nextElementSibling : el.previousElementSibling;
+      mark(side, 'side-closed', shut === 'side');
+      mark(side, 'side-wide', shut === 'other');
+      if (peer) {
+        mark(peer, 'side-closed', shut === 'other');
+        mark(peer, 'side-wide', shut === 'side');
+      }
+      el.classList.toggle('closed', !!shut);
+      label.textContent = shut ? name(shut) : '';
+      bL.hidden = shut === L;
+      bR.hidden = shut === Rt;
+      if (shut === Rt) tip(bL, Rt, true);
+      else tip(bL, L, false);
+      if (shut === L) tip(bR, L, true);
+      else tip(bR, Rt, false);
     }
     apply();
-    return btn;
+    queueMicrotask(apply);
+    return el;
   };
 
   // atalhos mostrados na barra de status: [[tecla, o que faz], ...]

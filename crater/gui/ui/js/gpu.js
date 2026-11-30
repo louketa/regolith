@@ -149,7 +149,7 @@
       const head = R.head('GPU', 'RTX · leitura ao vivo e controle pelo daemon', R.gpuTabs, statusChip);
       const el = h('div', { class: 'screen fit' }, head.el,
         h('div', { class: 'tiles' }, tUse.el, tTemp.el, tPow.el, tClock, tVram),
-        h('div', { class: 'md' }, h('div', { class: 'col md-main' }, chartCard, logCard), R.sideHandle(side, 'gpu.lado', 'controles'), side));
+        h('div', { class: 'md' }, h('div', { class: 'col md-main' }, chartCard, logCard), R.sideHandle(side, 'gpu.lado', 'controles', false, 'consumo'), side));
 
       async function request(cmd, args, label, sw) {
         if (!last || last.status !== 'online') return R.toast('O daemon está offline: nada foi enviado', 'err');

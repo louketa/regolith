@@ -2189,6 +2189,24 @@
   .side-closed {
     display: none !important;
   }
+  /* coluna que sobrou quando a vizinha recolhe: ocupa o espaço todo */
+  .md > .side-wide {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  .side-handle .side-arrow {
+    width: 100%;
+    line-height: 1;
+    padding: 4px 0;
+    color: inherit;
+  }
+  .side-handle .side-arrow:hover, .side-handle .side-arrow:focus-visible {
+    color: var(--fg, currentColor);
+  }
+  .side-handle.closed {
+    cursor: pointer;
+  }
   .side-handle {
     flex: none;
     align-self: stretch;

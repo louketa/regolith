@@ -540,6 +540,11 @@ fn main() -> wry::Result<()> {
                         {
                             let _ = writeln!(f, "{line}");
                         }
+                    } else if let Some(z) =
+                        other.strip_prefix("@zoom:").and_then(|s| s.parse::<f64>().ok())
+                    {
+                        // Ctrl + / Ctrl - da página: zoom nativo do webview (o layout recalcula certo)
+                        let _ = webview.zoom(z.clamp(0.5, 2.0));
                     } else if let Some(url) = other.strip_prefix("@open:") {
                         open_url(url);
                     } else if let Some((key, val)) =

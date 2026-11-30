@@ -154,7 +154,21 @@
 
   // teclado: primeiro os atalhos globais, depois os da tela (cada tela devolve `onKey`, que diz se usou a tecla)
   const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
+  // zoom da janela (Ctrl + / Ctrl -), de 50 % a 200 %, guardado nesta máquina; quem aplica é o webview nativo
+  let zoom = 1;
+  try { zoom = +localStorage.getItem('regolith.zoom') || 1; } catch (e) {}
+  const setZoom = (z, say) => {
+    zoom = Math.round(Math.min(2, Math.max(0.5, z)) * 10) / 10;
+    try { localStorage.setItem('regolith.zoom', zoom); } catch (e) {}
+    R.host('zoom:' + zoom);
+    if (say) R.toast(`zoom ${Math.round(zoom * 100)}%`);
+  };
+  if (zoom !== 1) setZoom(zoom);
   addEventListener('keydown', (e) => {
+    if (e.ctrlKey && !e.altKey && ['+', '=', '-', '_'].includes(e.key)) {
+      e.preventDefault();
+      return setZoom(zoom + (e.key === '-' || e.key === '_' ? -0.1 : 0.1), true);
+    }
     if (e.ctrlKey && e.key === ',') {
       e.preventDefault();
       return R.go('settings');
@@ -184,7 +198,7 @@
       const handle = view.querySelector('.side-handle:not(.left)');
       if (handle) {
         e.preventDefault();
-        return handle.click();
+        return handle.toggleSide();
       }
     }
     if (e.key === '?' && !e.ctrlKey) {

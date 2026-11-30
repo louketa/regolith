@@ -31,8 +31,8 @@
       const dirtyNote = h('span', { class: 'flex items-center gap-1.5 text-[11.5px] text-warn' }, h('i', { class: 'dot warn !size-1.5' }), 'alterações não salvas');
       let discardBtn = null;
       let saveBtn = null;
-      const right = h('section', { class: 'col flex-1' }, h('div', { class: 'md' }, form, R.sideHandle(preview, 'studio.previa', 'prévia'), preview), bar);
-      const el = h('div', { class: 'screen fit' }, head.el, h('div', { class: 'md' }, treeCard, R.sideHandle(treeCard, 'studio.arvore', 'itens', true), right));
+      const right = h('section', { class: 'col flex-1' }, h('div', { class: 'md' }, form, R.sideHandle(preview, 'studio.previa', 'prévia', false, 'formulário'), preview), bar);
+      const el = h('div', { class: 'screen fit' }, head.el, h('div', { class: 'md' }, treeCard, R.sideHandle(treeCard, 'studio.arvore', 'itens', true, 'editor'), right));
 
       const fail = (e) => R.toast(e.message, 'err');
       const values = () => Object.fromEntries(Object.entries(inputs).map(([k, c]) => [k, c.get()]));

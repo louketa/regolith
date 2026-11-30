@@ -59,7 +59,7 @@
         R.fold(h('div', { class: 'card flush fill' }, h('div', { class: 'card-head' }, h('span', { class: 'lbl grow' }, 'Log do bot'), R.btn('completo', openLog, { small: true })), log), 'prospect.log'));
 
       R.fold(search, 'prospect.busca');
-      const el = h('div', { class: 'screen fit' }, head.el, search, h('div', { class: 'md' }, left, detail, R.sideHandle(side, 'prospect.lado', 'campanhas e log'), side));
+      const el = h('div', { class: 'screen fit' }, head.el, search, h('div', { class: 'md' }, left, R.sideHandle(left, 'prospect.lista', 'lista', true, 'detalhe'), detail, R.sideHandle(side, 'prospect.lado', 'campanhas e log', false, 'detalhe'), side));
 
       const call = (args) => R.rpc('prospect_do', { args });
       const act = async (args, ok) => {

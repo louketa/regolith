@@ -57,7 +57,7 @@
           h('div', { class: 'grid grid-cols-2 gap-2' }, box('Endereço', url), box('Grupo · modo', place)),
           errorLine, actions),
         h('div', { class: 'col fill !gap-0' }, R.fold(term.el, 'systems.logs')));
-      const el = h('div', { class: 'screen fit' }, head.el, h('div', { class: 'md' }, main, R.sideHandle(side, 'systems.lado', 'selecionado'), side));
+      const el = h('div', { class: 'screen fit' }, head.el, h('div', { class: 'md' }, main, R.sideHandle(side, 'systems.lado', 'selecionado', false, 'sistemas'), side));
 
       const cur = () => list.find((s) => keyOf(s) === selected);
 

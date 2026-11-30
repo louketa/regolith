@@ -16,7 +16,7 @@
       h('div', { class: 'help-card' },
         h('h3', {}, 'Ajuda'),
         h('div', { class: 'help-list' }, rows),
-        h('div', { class: 'help-foot' }, keys('Ctrl K', 'buscar ou executar'), keys('?', 'ajuda'), keys('Esc', 'fechar'))));
+        h('div', { class: 'help-foot' }, keys('Ctrl K', 'buscar ou executar'), keys('Ctrl + / -', 'zoom'), keys('?', 'ajuda'), keys('Esc', 'fechar'))));
     document.body.append(popup);
   }
   R.help = { toggle: open, close, isOpen: () => !!popup };

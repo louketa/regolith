@@ -36,7 +36,7 @@
           h('button', { class: 'text-left text-[11.5px] text-info', onclick: () => { R.studioOpen = { kind: 'voz', id: 'ajustes' }; R.go('studio'); } }, 'Sensibilidade, pausa e palavra de enviar: Criar › Voz →')), 'brain.config'),
         R.fold(h('section', { class: 'card flush fill' }, h('div', { class: 'card-head' }, h('span', { class: 'lbl' }, 'O que aconteceu')), log), 'brain.log'));
 
-      const el = h('div', { class: 'screen fit' }, head.el, h('div', { class: 'md' }, stage, R.sideHandle(side, 'brain.lado', 'configurações'), side));
+      const el = h('div', { class: 'screen fit' }, head.el, h('div', { class: 'md' }, stage, R.sideHandle(side, 'brain.lado', 'configurações', false, 'microfone'), side));
 
       const rpc = async (cmd, args) => {
         try { update(await R.rpc(cmd, args, 20000)); } catch (e) { R.toast(e.message, 'err'); }

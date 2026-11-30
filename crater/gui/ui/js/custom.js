@@ -49,7 +49,7 @@
       const fullBtn = h('button', { class: 'chip', onclick: () => { full = !full; drawOutput(); } }, 'saída completa');
       const term = R.term('Saída', fullBtn, state);
       const side = h('aside', { class: 'card flush md-side !w-[40%] min-w-[360px]' }, term.el);
-      const el = h('div', { class: 'screen fit' }, head.el, tileRow, h('div', { class: 'md' }, main, R.sideHandle(side, 'custom.lado', 'saída'), side));
+      const el = h('div', { class: 'screen fit' }, head.el, tileRow, h('div', { class: 'md' }, main, R.sideHandle(side, 'custom.lado', 'saída', false, 'ações'), side));
 
       const col = (name) => out.columns.findIndex((c) => c.toLowerCase() === name);
       const checks = () => tab && tab.view !== 'text' && col('estado') >= 0;

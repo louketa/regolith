@@ -143,7 +143,7 @@
       const kpiHost = h('div', { class: 'tiles' });
       const left = h('div', { class: 'col flex-[1.9]' });
       const right = h('div', { class: 'col !gap-2.5 min-w-[320px] max-w-[420px] flex-1' });
-      const el = h('div', { class: 'screen' }, head.el, kpiHost, h('div', { class: 'flex items-start gap-3' }, left, right));
+      const el = h('div', { class: 'screen' }, head.el, kpiHost, h('div', { class: 'md items-start' }, left, R.sideHandle(right, 'wtf.lado', 'agenda e feed', false, 'painéis'), right));
 
       // indicadores que não dependem do wtf.toml
       const kSys = R.stat({ label: 'Sistemas no ar', onclick: () => R.go('systems') });
