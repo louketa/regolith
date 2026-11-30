@@ -87,12 +87,13 @@
   }
 
   R.palette = {
+    isOpen: () => open,
     init() {
       wrap().append(box);
       wrap().addEventListener('mousedown', (e) => e.target === wrap() && close());
       R.$('#searchPill').addEventListener('click', show);
       addEventListener('keydown', (e) => {
-        if ((e.ctrlKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !open && !/INPUT|TEXTAREA/.test(document.activeElement.tagName))) {
+        if ((e.ctrlKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !open && !e.defaultPrevented && !/INPUT|TEXTAREA/.test(document.activeElement.tagName))) {
           e.preventDefault();
           open ? close() : show();
         } else if (e.key === 'Escape' && open) close();

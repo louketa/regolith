@@ -32,7 +32,7 @@
         meta.textContent = `${d.date} · desde ${d.since}${d.config_error ? ' · ' + d.config_error : ''}`;
         show(d.text);
       }).catch((e) => R.toast(e.message, 'err'));
-      const el = h('div', {}, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Daily'), meta), h('div', { class: 'grow' }), copy, gen), warn, h('div', { class: 'card rise', style: { animationDelay: '100ms', minHeight: '240px' } }, text));
+      const el = h('div', { class: 'screen' }, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Daily'), meta), h('div', { class: 'grow' }), copy, gen), warn, h('div', { class: 'card rise', style: { animationDelay: '100ms', minHeight: '240px' } }, text));
       return { el };
     },
   };

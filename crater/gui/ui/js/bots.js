@@ -11,7 +11,7 @@
       let env = null;
       let mode = R.mode.get();
       let lastData = null;
-      const root = h('div');
+      const root = h('div', { class: 'screen' });
       const sub = h('p', {}, ' ');
       const envBox = h('div');
       const body = h('div');
@@ -40,10 +40,10 @@
         const projName = (b) => (d.projects.find((p) => p.id === b.project_id) || {}).name || b.project_id;
         const toggle = (b) => h('button', { class: 'switch' + (b.enabled ? ' on' : ''), onclick: async (e) => { e.stopPropagation(); try { await R.rpc('bots_toggle', { bot: b.id, enabled: !b.enabled }); refresh(); } catch (er) { R.toast(er.message, 'err'); } } });
         const runBtn = (b) => h('button', { class: 'btn sm', onclick: async (e) => { e.stopPropagation(); try { R.toast(await R.rpc('bots_enqueue', { bot: b.id, enabled: b.enabled }) || 'job enfileirado', 'ok'); refresh(); } catch (er) { R.toast(er.message, 'err'); } } }, icon('play', 13), 'Rodar');
-        const botCards = h('div', { class: 'grid g3' }, d.bots.map((b) => R.tilt(h('div', { class: 'card hover' + (sel === b.id ? ' current' : ''), style: { cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '10px' }, onclick: () => { sel = b.id; refresh(); } },
+        const botCards = h('div', { class: 'grid g3' }, d.bots.map((b) => h('div', { class: 'card hover' + (sel === b.id ? ' current' : ''), style: { cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '10px' }, onclick: () => { sel = b.id; refresh(); } },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } }, h('b', { style: { flex: 1 } }, b.name), toggle(b)),
           h('div', { style: { color: 'var(--dim)', fontSize: '12.5px' } }, projName(b)),
-          h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('span', { class: 'chip' }, b.kind), b.pending ? h('span', { class: 'chip warn' }, b.pending + ' na fila') : null, h('div', { style: { flex: 1 } }), runBtn(b))), 4)));
+          h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('span', { class: 'chip' }, b.kind), b.pending ? h('span', { class: 'chip warn' }, b.pending + ' na fila') : null, h('div', { style: { flex: 1 } }), runBtn(b)))));
         const bots = mode === 'info' ? h('div', {}, h('h3', {}, 'Bots'), botCards) : h('div', { class: 'card' }, h('h3', {}, 'Bots'), h('table', { class: 't' },
           h('tr', {}, h('th', {}, 'Projeto'), h('th', {}, 'Bot'), h('th', {}, 'Tipo'), h('th', {}, 'Fila'), h('th', {}, 'Ligado'), h('th', {})),
           d.bots.map((b) => h('tr', { class: 'click' + (sel === b.id ? ' sel' : ''), onclick: () => { sel = b.id; refresh(); } },

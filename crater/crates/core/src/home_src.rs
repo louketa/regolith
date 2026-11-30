@@ -652,6 +652,40 @@ pub fn ansi_lines(text: &str) -> Vec<Line<'static>> {
     lines
 }
 
+impl Weather {
+    /// "22° chuva fraca": temperature and condition read from the wttr.in drawing (art on the left, data from
+    /// column 15 on; the condition is the line above the temperature).
+    pub fn summary(&self) -> Option<String> {
+        const ART: usize = 15;
+        let text: Vec<String> = self
+            .lines
+            .iter()
+            .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect();
+        let data = |line: &str| {
+            line.chars()
+                .skip(ART)
+                .collect::<String>()
+                .trim()
+                .to_string()
+        };
+        let at = text
+            .iter()
+            .position(|l| l.contains("°C") || l.contains("°F"))?;
+        let temp = data(&text[at]);
+        let degrees: String = temp
+            .trim_start_matches('+')
+            .chars()
+            .take_while(|c| *c == '-' || c.is_ascii_digit())
+            .collect();
+        if degrees.is_empty() {
+            return None;
+        }
+        let condition = data(&text[at.checked_sub(1)?]).to_lowercase();
+        Some(format!("{degrees}° {condition}").trim_end().to_string())
+    }
+}
+
 /// The wttr.in text output (not an HTML page, not an `ERROR` line) as a `Weather`.
 pub fn parse_weather(text: &str) -> anyhow::Result<Weather> {
     let t = text.trim();

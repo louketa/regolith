@@ -521,6 +521,19 @@ impl Service {
         thread::spawn(move || this.stop());
     }
 
+    /// Para e sobe de novo, sem travar quem chamou. Não mexe no que só se observa ou roda em outra máquina.
+    pub fn restart_in_background(self: &Arc<Self>) {
+        if self.cfg.read_only || self.elsewhere() {
+            return;
+        }
+        self.lock().stopping = true;
+        let this = Arc::clone(self);
+        thread::spawn(move || {
+            this.stop();
+            this.start();
+        });
+    }
+
     pub fn stop(&self) {
         if self.elsewhere() || self.cfg.read_only {
             return;

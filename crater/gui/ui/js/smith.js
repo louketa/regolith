@@ -26,7 +26,7 @@
   function agentCard(c, i, now, onOpen) {
     const [cls, label] = STATE[c.state] || STATE.idle;
     const s = c.snap;
-    return R.tilt(h('div', { class: `card agent ${c.state}`, onclick: () => onOpen(c) },
+    return h('div', { class: `card agent ${c.state}`, onclick: () => onOpen(c) },
       h('div', { class: 'desk' }, h('div', { class: 'bot' }, h('div', { class: 'head' }), h('div', { class: 'body' })), h('div', { class: 'monitor' }, h('div', { class: 'scr' }))),
       h('div', { class: 'info' },
         h('div', { class: 'top' }, h('b', {}, `#${c.pane} · ${c.profile || 'claude'}`), h('div', { style: { flex: 1 } }), h('span', { class: 'chip ' + cls }, label)),
@@ -38,7 +38,7 @@
           c.subagents > 0 && h('span', { class: 'chip' }, `${c.subagents} sub-agentes`)),
         ctxBar(s),
         phases(c.phases),
-        h('div', { style: { display: 'flex', justifyContent: 'space-between', color: 'var(--dim)', fontSize: '11.5px' } }, h('span', {}, `${c.tools} ferramentas · ${c.files_changed} arquivos`), h('span', {}, 'há ' + R.ago(c.last_ts, now))))), 4);
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', color: 'var(--dim)', fontSize: '11.5px' } }, h('span', {}, `${c.tools} ferramentas · ${c.files_changed} arquivos`), h('span', {}, 'há ' + R.ago(c.last_ts, now)))));
   }
 
   // versão compacta para o painel `claude` da WTF
@@ -105,7 +105,7 @@
       const stop = R.poll(async () => { const d = await R.rpc('claude'); R.last.claude = d; R.emit('claude', d); }, 2);
 
       const modeSeg = R.mode.seg((k) => { mode = k; room._sig = null; if (data) R.emit('claude', data); });
-      const el = h('div', {}, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Mr Smith'), count), h('div', { class: 'grow' }), modeSeg.el), room);
+      const el = h('div', { class: 'screen' }, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Mr Smith'), count), h('div', { class: 'grow' }), modeSeg.el), room);
       return { el, destroy: () => { off(); stop(); back.remove(); drawer.remove(); } };
     },
   };

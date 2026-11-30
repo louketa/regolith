@@ -1,6 +1,7 @@
-// TEMAS: as mesmas paletas do `theme`; passar o mouse mostra o tema ao vivo, clicar aplica de verdade (WezTerm, tmux, nvim...)
+// TEMAS: as mesmas paletas do `theme`; passar o mouse mostra o tema ao vivo, clicar aplica de verdade (WezTerm, tmux,
+// nvim...). Esc volta ao tema de antes do primeiro clique, até confirmar com Enter ou sair da tela.
 (() => {
-  const { h, icon } = R;
+  const { h } = R;
 
   R.views.themes = {
     label: 'Temas',
@@ -8,106 +9,89 @@
     render() {
       let filter = 'all';
       let query = '';
-      let hovering = null;
+      let before = null; // tema a que o Esc volta
 
-      const grid = h('div', { class: 'themes' });
-      const count = h('p', {}, ' ');
-      const search = h('input', { placeholder: 'Filtrar paletas…', oninput: (e) => { query = e.target.value.toLowerCase(); draw(); } });
-      const pill = h('i', { class: 'seg-pill' });
-      const btns = [['all', 'Todos'], ['dark', 'Escuros'], ['light', 'Claros']].map(([k, t]) =>
-        h('button', { class: k === 'all' ? 'on' : '', 'data-k': k, onclick: () => { filter = k; btns.forEach((b) => b.classList.toggle('on', b.dataset.k === k)); movePill(); draw(); } }, t));
-      const seg = h('div', { class: 'seg' }, pill, btns);
-      function movePill() {
-        const b = btns.find((x) => x.classList.contains('on'));
-        if (!b) return;
-        pill.style.width = b.offsetWidth + 'px';
-        pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
-      }
+      const grid = h('div', { class: 'grid grid-cols-5 gap-3 max-[1180px]:grid-cols-4 min-[1900px]:grid-cols-7 min-[2300px]:grid-cols-8' });
+      const search = R.search('Filtrar paletas', (v) => { query = v; draw(); }, '240px');
+      const seg = R.seg([['all', 'Todos'], ['dark', 'Escuros'], ['light', 'Claros']], 'all', (k) => { filter = k; draw(); });
+      const head = R.head('Temas', '', search.el, seg.el);
+      const el = h('div', { class: 'screen' }, head.el, grid);
 
-      const mock = (t) => {
-        const c = t.colors;
-        return h('div', { class: 'mock', style: { background: c.bg } },
-          h('div', { class: 'mk-title', style: { background: c.bg_deep } }, [c.red, c.yellow, c.green].map((x) => h('i', { style: { background: x } }))),
-          h('div', { class: 'mk-rail', style: { background: c.bg_alt } }, [c.accent2, c.dim, c.dim, c.dim].map((x) => h('i', { style: { background: x } }))),
-          h('div', { class: 'mk-body', style: { background: c.bg_alt } },
-            h('i', { style: { background: c.accent1 } }), h('i', { style: { background: c.sel } }),
-            h('i', { style: { background: c.line } }), h('i', { style: { background: c.accent2 } })));
+      // miniatura do próprio app com as cores da paleta
+      const preview = (c) => {
+        const block = (color, cls) => h('div', { class: cls, style: { background: color } });
+        return h('div', { class: 'flex h-[84px] overflow-hidden rounded-ctl border border-line', style: { background: c.bg } },
+          block(c.bg_alt, 'w-4'),
+          h('div', { class: 'flex flex-1 flex-col gap-1.5 px-2.5 py-2' },
+            block(c.fg, 'h-1.5 w-[46%] rounded-full'),
+            h('div', { class: 'flex gap-1.5' }, block(c.bg_alt, 'h-[18px] flex-1 rounded'), block(c.bg_alt, 'h-[18px] flex-1 rounded')),
+            h('div', { class: 'flex items-center gap-1.5' }, block(c.accent2, 'h-2 w-[34px] rounded-full'), block(c.yellow, 'h-2 w-[22px] rounded-full'), block(c.accent1, 'h-2 w-7 rounded-full'))));
       };
-
-      // modo Lista: uma linha por paleta (mesma prévia ao passar o mouse e mesmo clique)
-      function lrow(t) {
-        const c = t.colors;
-        const cur = t.name === R.themeName;
-        return h('div', {
-          class: 'lrow hoverable' + (cur ? ' current' : ''),
-          onmouseenter: () => { if (t.name !== R.themeName) R.applyTheme(t, false); },
-          onmouseleave: () => { const now = R.currentTheme(); if (now) R.applyTheme(now, false); },
-          onclick: (e) => R.setTheme(t.name, { x: e.clientX, y: e.clientY }),
-        }, h('b', { class: 'l-main' }, t.label), h('span', { class: 'l-sub' }, t.kind === 'light' ? 'claro' : 'escuro'),
-          h('div', { class: 'sw wide' }, [c.bg, c.bg_alt, c.accent1, c.accent2, c.green, c.yellow, c.blue, c.fg].map((x) => h('i', { style: { background: x } }))),
-          cur ? h('span', { class: 'chip ok' }, 'ativo') : h('span'));
-      }
 
       function card(t) {
         const c = t.colors;
         const cur = t.name === R.themeName;
-        const el = h('button', {
-          class: 'card theme hover' + (cur ? ' current' : ''),
-          onmouseenter: () => {
-            hovering = t;
-            if (t.name !== R.themeName) R.applyTheme(t, false); // prévia ao vivo, sem gravar
-          },
-          onmouseleave: () => {
-            hovering = null;
-            const now = R.currentTheme();
-            if (now) R.applyTheme(now, false);
-          },
+        return h('button', {
+          class: 'card flex flex-col gap-2.5 !p-2.5 text-left' + (cur ? ' !border-accent shadow-[0_0_0_1px_var(--accent)]' : ''),
+          'aria-pressed': cur ? 'true' : 'false',
+          'data-theme': t.name,
+          // prévia ao vivo, sem gravar
+          onmouseenter: () => { if (t.name !== R.themeName) R.applyTheme(t, false); },
+          onmouseleave: restore,
           onclick: (e) => {
-            hovering = null;
+            if (t.name === R.themeName) return;
+            before = before || R.themeName;
             R.setTheme(t.name, { x: e.clientX, y: e.clientY });
           },
         },
-          mock(t),
-          h('div', { class: 'info' }, h('b', {}, t.label), h('div', { class: 'sw' }, [c.accent1, c.accent2, c.yellow, c.blue].map((x) => h('i', { style: { background: x } })))),
-          h('div', { class: 'tick', html: R.iconSvg('check', 14) }));
-        return el;
+          preview(c),
+          h('div', { class: 'flex items-center justify-between gap-2' }, h('b', { class: 'cut text-[12.5px]' }, t.label),
+            cur ? R.chip('ativo', 'acc', { class: 'chip acc !h-[18px]' }) : R.chip(t.kind === 'light' ? 'claro' : 'escuro', '', { class: 'chip !h-[18px]' })),
+          h('div', { class: 'flex gap-1', 'aria-hidden': 'true' }, [c.bg, c.accent1, c.accent2, c.green, c.yellow, c.blue, c.fg].map((x) => h('span', { class: 'size-4 rounded-full border border-line', style: { background: x } }))));
       }
 
-      let mode = R.mode.get();
+      function restore() {
+        const now = R.currentTheme();
+        if (now) R.applyTheme(now, false);
+      }
+
       function draw() {
         const list = R.themes.filter((t) => (filter === 'all' || t.kind === filter) && (!query || (t.label + t.name).toLowerCase().includes(query)));
-        count.textContent = `${list.length} de ${R.themes.length} paletas · ativa: ${R.currentTheme()?.label || '—'}`;
-        grid.className = mode === 'list' ? 'llist' : 'themes';
-        grid.replaceChildren(...list.map(mode === 'list' ? lrow : card));
-        R.stagger(grid, 14);
-        grid.querySelectorAll('.rise').forEach((c, i) => (c.style.animationDelay = Math.min(i, 24) * 22 + 'ms'));
+        const count = (k) => R.themes.filter((t) => t.kind === k).length;
+        seg.label('all', `Todos ${R.themes.length}`);
+        seg.label('dark', `Escuros ${count('dark')}`);
+        seg.label('light', `Claros ${count('light')}`);
+        head.sub.replaceChildren(`${R.themes.length} paletas · ativa: `, h('b', { class: 'text-fg' }, R.currentTheme()?.label || '—'), ' · clique aplica na hora, ', R.kbd('Esc'), ' desfaz');
+        const focused = document.activeElement?.dataset?.theme;
+        grid.replaceChildren(...(list.length ? list.map(card) : [h('div', { class: 'empty col-span-full' }, 'Nenhuma paleta com esse filtro.')]));
+        if (focused) grid.querySelector(`[data-theme="${focused}"]`)?.focus();
       }
 
-      const refreshCurrent = () => {
-        count.textContent = `${R.themes.length} paletas · ativa: ${R.currentTheme()?.label || '—'}`;
-        grid.querySelectorAll('.theme').forEach((el, i) => {});
-        draw();
-      };
-      const off = R.on('theme', refreshCurrent);
-
-      const head = h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Temas'), count), h('div', { class: 'grow' }));
-      const modeSeg = R.mode.seg((k) => { mode = k; draw(); });
-      const bar = h('div', { class: 'toolbar rise', style: { animationDelay: '60ms' } }, h('div', { class: 'field' }, icon('search', 16), search), seg, h('div', { style: { flex: 1 } }), modeSeg.el);
-      const el = h('div', {}, head, bar, grid);
-
+      const off = R.on('theme', draw);
       (async () => {
         if (!R.themes.length) await R.loadThemes().catch((e) => R.toast(e.message, 'err'));
         draw();
-        movePill();
       })();
-      requestAnimationFrame(movePill);
 
       return {
         el,
+        keys: [['/', 'filtrar'], ['Enter', 'confirmar'], ['Esc', 'desfazer']],
+        onKey: (e) => {
+          if (e.ctrlKey) return false;
+          if (e.key === '/') search.input.focus();
+          else if (e.key === 'Escape' && before) {
+            const back = before;
+            before = null;
+            R.setTheme(back);
+          } else if (e.key === 'Enter' && before) {
+            before = null;
+            R.toast(`Ficou ${R.currentTheme()?.label}`, 'ok');
+          } else return false;
+          return true;
+        },
         destroy: () => {
           off();
-          const now = R.currentTheme();
-          if (now) R.applyTheme(now, false);
+          restore();
         },
       };
     },

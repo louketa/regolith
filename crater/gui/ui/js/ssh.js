@@ -21,16 +21,16 @@
           return;
         }
         const grid = h('div', { class: 'grid g3' });
-        grid.replaceChildren(...d.entries.map((e) => R.tilt(h('div', { class: 'card conn-card' },
+        grid.replaceChildren(...d.entries.map((e) => h('div', { class: 'card conn-card' },
           h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, h('div', { class: 'r-ico', style: { width: '40px', height: '40px', borderRadius: '12px', display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--accent2) 14%, transparent)', color: 'var(--x-accent2)' } }, icon('terminal', 20)), h('div', {}, h('b', {}, e.name), h('div', { style: { color: 'var(--dim)', fontSize: '12.5px' } }, e.description))),
           h('code', {}, e.command),
-          h('div', { style: { marginTop: 'auto' } }, h('button', { class: 'btn sm primary', onclick: () => connect(e) }, icon('play', 14), 'Conectar'))), 4)));
+          h('div', { style: { marginTop: 'auto' } }, h('button', { class: 'btn sm primary', onclick: () => connect(e) }, icon('play', 14), 'Conectar')))));
         R.stagger(grid, 50);
         holder.replaceChildren(grid);
       }
       R.rpc('ssh_list').then((d) => { data = d; sub.textContent = d.error ? d.error : `${d.entries.length} conexões`; draw(); }).catch((e) => R.toast(e.message, 'err'));
       const seg = R.mode.seg((k) => { mode = k; draw(); });
-      return { el: h('div', {}, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'SSH'), sub), h('div', { class: 'grow' }), seg.el), holder) };
+      return { el: h('div', { class: 'screen' }, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'SSH'), sub), h('div', { class: 'grow' }), seg.el), holder) };
     },
   };
 })();

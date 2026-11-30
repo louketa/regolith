@@ -40,11 +40,11 @@
         if (stick) log.scrollTop = log.scrollHeight;
       }
       const stop = R.poll(async () => update(await R.rpc('qwen')), 2);
-      const el = h('div', {},
+      const el = h('div', { class: 'screen' }, R.head('Qwen', 'llama-server local (Windows)', R.gpuTabs).el,
         R.stagger(h('div', { class: 'gpu-grid' },
           h('div', { class: 'card' }, h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' } }, h('h3', { style: { margin: 0, flex: 1 } }, 'llama-server'), phase, btn), meta, h('div', { style: { marginTop: '18px' } }, gauges)),
           h('div', { class: 'card' }, h('h3', {}, 'Agente observado'), agent)), 90),
-        h('div', { class: 'card rise', style: { marginTop: '16px', animationDelay: '250ms' } }, h('h3', {}, 'log'), log));
+        h('div', { class: 'card rise', style: { animationDelay: '60ms' } }, h('h3', {}, 'log'), log));
       return { el, destroy: stop };
     },
   };

@@ -1,4 +1,4 @@
-// núcleo: ponte com o regolith-api, tema, helpers de DOM e componentes pequenos (anel, sparkline, tilt, toast)
+// núcleo: ponte com o regolith-api, tema, helpers de DOM e os primitivos das telas
 (() => {
   const R = (window.R = { last: {}, hist: { watts: [], temp: [], util: [] }, themes: [], views: {}, sections: {} });
   const $ = (s, r = document) => r.querySelector(s);
@@ -48,7 +48,6 @@
   window.__rx = (m) => {
     if (m.event) {
       R.last[m.event] = m.data;
-      if (m.event === 'gpu') pushGpuHistory(m.data);
       R.emit(m.event, m.data);
       return;
     }
@@ -90,15 +89,21 @@
   };
   try { R.applySettings(JSON.parse(localStorage.getItem('regolith.settings') || '{}')); } catch (e) {}
 
-  function pushGpuHistory(g) {
-    const s = g && g.sample;
+  // histórico da GPU: uma amostra por segundo, 90 no máximo (o evento só chega quando algo muda)
+  let lastTick = 0;
+  setInterval(() => {
+    const s = topicsInUse.has('gpu') && !R.paused() && R.last.gpu && R.last.gpu.sample;
     if (!s) return;
+    const now = Date.now();
+    // voltou depois de um tempo fora: o histórico antigo não é mais "os últimos 90 s"
+    if (now - lastTick > 5000) Object.values(R.hist).forEach((a) => (a.length = 0));
+    lastTick = now;
     for (const [k, v] of [['watts', s.watts], ['temp', s.temp], ['util', s.util]]) {
       const a = R.hist[k];
       a.push(v);
       if (a.length > 90) a.shift();
     }
-  }
+  }, 1000);
 
   // assina um tópico: entrega o último valor na hora (cache ou busca) e cada mudança depois
   const topicsInUse = new Map();
@@ -110,7 +115,6 @@
     R.rpc(topic)
       .then((d) => {
         R.last[topic] = d;
-        if (topic === 'gpu') pushGpuHistory(d);
         cb(d);
       })
       .catch(() => {});
@@ -129,7 +133,7 @@
   R.resubscribe = syncTopics;
 
   // ---------- tema ----------
-  const VARS = ['bg', 'bg_alt', 'bg_deep', 'fg', 'dim', 'subtle', 'line', 'sel', 'sel_fg', 'accent1', 'accent2', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
+  const VARS = ['bg', 'bg_alt', 'bg_deep', 'fg', 'dim', 'subtle', 'line', 'sel', 'sel_fg', 'accent1', 'accent2', 'accent_fg', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan'];
   R.applyColors = (colors, kind) => {
     const st = document.documentElement.style;
     colors = { ...colors, ...Contrast.fix(colors, kind) };
@@ -239,101 +243,111 @@
     };
   };
 
-  // sparkline suave com área
-  R.spark = ({ w = 300, h: hh = 70, color = 'var(--accent2)' } = {}) => {
-    const ns = 'http://www.w3.org/2000/svg';
-    const id = 'sg' + Math.random().toString(36).slice(2, 7);
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', `0 0 ${w} ${hh}`);
-    svg.setAttribute('preserveAspectRatio', 'none');
-    svg.setAttribute('class', 'spark');
-    svg.innerHTML = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path class="sp-area" fill="url(#${id})"/><path class="sp-line" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
-    const area = svg.querySelector('.sp-area');
-    const line = svg.querySelector('.sp-line');
-    return {
-      el: svg,
-      set(values, max) {
-        if (values.length < 2) return;
-        const top = max || Math.max(...values, 1) * 1.15;
-        const dx = w / (values.length - 1);
-        const pts = values.map((v, i) => [i * dx, hh - 4 - (v / top) * (hh - 10)]);
-        let d = `M${pts[0][0]},${pts[0][1]}`;
-        for (let i = 1; i < pts.length; i++) {
-          const [x0, y0] = pts[i - 1];
-          const [x1, y1] = pts[i];
-          const mx = (x0 + x1) / 2;
-          d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
-        }
-        line.setAttribute('d', d);
-        area.setAttribute('d', `${d} L${w},${hh} L0,${hh} Z`);
-      },
-    };
-  };
-
-  // número que "rola" até o novo valor
-  R.tween = (el, to, { dur = 600, fmt = (v) => Math.round(v) } = {}) => {
-    const from = parseFloat(el.dataset.v ?? 'NaN');
-    el.dataset.v = to;
-    if (!isFinite(from) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.textContent = fmt(to);
-      return;
-    }
-    cancelAnimationFrame(el._raf);
-    const t0 = performance.now();
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / dur);
-      const e = 1 - Math.pow(1 - k, 3);
-      el.textContent = fmt(from + (to - from) * e);
-      if (k < 1) el._raf = requestAnimationFrame(step);
-    };
-    el._raf = requestAnimationFrame(step);
-  };
-
-  // cartão que inclina para o mouse, com brilho que segue o cursor
-  R.tilt = (el, max = 6) => {
-    el.classList.add('tilt');
-    el.addEventListener('pointermove', (e) => {
-      const b = el.getBoundingClientRect();
-      const px = (e.clientX - b.left) / b.width;
-      const py = (e.clientY - b.top) / b.height;
-      el.style.setProperty('--mx', px * 100 + '%');
-      el.style.setProperty('--my', py * 100 + '%');
-      el.style.setProperty('--rx', (0.5 - py) * max + 'deg');
-      el.style.setProperty('--ry', (px - 0.5) * max + 'deg');
-    });
-    el.addEventListener('pointerleave', () => {
-      el.style.setProperty('--rx', '0deg');
-      el.style.setProperty('--ry', '0deg');
-    });
-    return el;
-  };
-
-  // controle segmentado com pílula deslizante: options = [[chave, rótulo], ...]
+  // controle segmentado: options = [[chave, rótulo], ...]
   R.seg = (options, value, onchange) => {
-    const pill = h('i', { class: 'seg-pill' });
-    const btns = options.map(([k, t]) => h('button', { class: k === value ? 'on' : '', 'data-k': k, onclick: () => set(k, true) }, t));
-    const el = h('div', { class: 'seg' }, pill, btns);
-    const place = () => {
-      const b = btns.find((x) => x.classList.contains('on'));
-      if (!b || !b.offsetWidth) return;
-      pill.style.width = b.offsetWidth + 'px';
-      pill.style.transform = `translateX(${b.offsetLeft - 4}px)`;
-    };
+    const btns = options.map(([k, t]) => h('button', { class: k === value ? 'on' : '', 'aria-pressed': k === value ? 'true' : 'false', 'data-k': k, onclick: () => set(k, true) }, t));
+    const el = h('div', { class: 'seg' }, btns);
     function set(k, fire) {
-      btns.forEach((b) => b.classList.toggle('on', b.dataset.k === k));
-      place();
+      btns.forEach((b) => {
+        b.classList.toggle('on', b.dataset.k === k);
+        b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false');
+      });
       if (fire) onchange(k);
     }
-    new ResizeObserver(place).observe(el);
     return {
       el,
       set: (k) => set(k, false),
       label: (k, t) => {
-        btns.find((b) => b.dataset.k === k).textContent = t;
-        place();
+        const b = btns.find((x) => x.dataset.k === k);
+        if (b) b.textContent = t;
       },
     };
   };
+
+  // ---------- primitivos das telas (estilo no ui.css) ----------
+  R.kbd = (k) => h('kbd', {}, k);
+  R.chip = (text, tone, props) => h('span', { class: 'chip' + (tone ? ' ' + tone : ''), ...props }, text);
+  // botão: { icon, kbd, tone (primary|danger|ok|quiet), small, title, disabled }
+  R.btn = (label, onclick, o = {}) =>
+    h('button', { class: `btn${o.tone ? ' ' + o.tone : ''}${o.small ? ' sm' : ''}`, onclick, title: o.title, disabled: o.disabled }, o.icon && R.icon(o.icon, o.small ? 12 : 14), label, o.kbd && R.kbd(o.kbd));
+  // botão só com ícone: o rótulo vira aria-label e tooltip
+  R.iconBtn = (icon, label, onclick, o = {}) =>
+    h('button', { class: `btn icon${o.tone ? ' ' + o.tone : ''}${o.small ? ' sm' : ''}`, 'aria-label': label, title: label, onclick, disabled: o.disabled }, R.icon(icon, o.small ? 12 : 14));
+  R.toggle = (on, label, onclick) => {
+    const b = h('button', { class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label, onclick: (e) => { e.stopPropagation(); onclick(e); } });
+    b.set = (v) => {
+      b.classList.toggle('on', !!v);
+      b.setAttribute('aria-checked', v ? 'true' : 'false');
+    };
+    return b;
+  };
+  // cabeçalho de tela: título, subtítulo e ações à direita
+  R.head = (title, sub, ...actions) => {
+    const p = h('p', {}, sub || '');
+    const el = h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, title), p), h('div', { class: 'grow' }), actions);
+    return { el, sub: p };
+  };
+  // indicador: { label, tone, onclick }; set(valor, detalhe, tom)
+  R.stat = ({ label, tone = '', onclick, cls = '' } = {}) => {
+    const value = h('b', { class: tone }, '–');
+    const detail = h('span', {}, '');
+    const el = h(onclick ? 'button' : 'div', { class: 'card stat ' + cls, onclick }, h('div', { class: 'lbl' }, label), h('div', { class: 'v' }, value, detail));
+    return {
+      el,
+      set(v, d, t) {
+        value.textContent = v;
+        detail.textContent = d || '';
+        detail.title = d || '';
+        if (t !== undefined) value.className = t;
+      },
+    };
+  };
+  // terminal: cabeçalho com rótulo, "seguir" e ações; set(linhas) pinta erros e avisos
+  const LEVEL = [[/\b(error|erro|fail(ed)?|falh\w*|panic\w*|fatal)\b/i, 'bad'], [/\b(warn(ing)?|aviso)\b/i, 'warn'], [/\b(ready|ok|done|success|conclu\w+)\b/i, 'ok'], [/https?:\/\//i, 'info']];
+  // erro e aviso pintam a linha toda; "ok" e endereços pintam só o trecho
+  R.logLine = (line) => {
+    const hit = LEVEL.find(([re]) => re.test(line));
+    if (!hit) return h('div', {}, line || '\u00a0');
+    const [re, tone] = hit;
+    if (tone === 'bad' || tone === 'warn') return h('div', { class: tone }, line);
+    const m = re.exec(line);
+    const end = tone === 'info' ? line.length : m.index + m[0].length;
+    return h('div', {}, line.slice(0, m.index), h('span', { class: tone }, line.slice(m.index, end)), line.slice(end));
+  };
+  R.term = (title, ...actions) => {
+    let follow = true;
+    let text = null;
+    const label = h('span', { class: 'lbl grow' }, title);
+    const body = h('div', { class: 'term-body', tabindex: '0' });
+    const followBtn = h('button', { class: 'chip acc', 'aria-pressed': 'true', onclick: () => setFollow(!follow) }, 'seguir');
+    function setFollow(v) {
+      follow = v;
+      followBtn.className = 'chip' + (v ? ' acc' : '');
+      followBtn.setAttribute('aria-pressed', v ? 'true' : 'false');
+      if (v) body.scrollTop = body.scrollHeight;
+    }
+    const el = h('div', { class: 'term fill' }, h('div', { class: 'term-head' }, label, followBtn, actions), body);
+    return {
+      el,
+      body,
+      title: (t) => (label.textContent = t),
+      set(lines, empty = '(sem saída ainda)') {
+        const next = lines.length ? lines.join('\n') : '\u0000' + empty;
+        if (next === text) return;
+        text = next;
+        body.replaceChildren(...(lines.length ? lines.map(R.logLine) : [h('div', {}, empty)]));
+        if (follow) requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
+      },
+    };
+  };
+  R.search = (placeholder, oninput, width) => {
+    const input = h('input', { placeholder, 'aria-label': placeholder, spellcheck: 'false', oninput: (e) => oninput(e.target.value.toLowerCase().trim()), onkeydown: (e) => { if (e.key === 'Escape') { if (input.value) { input.value = ''; oninput(''); e.stopPropagation(); } else input.blur(); } } });
+    return { el: h('label', { class: 'search', style: width ? { width } : null }, R.icon('search', 14), input), input };
+  };
+  R.empty = (icon, title, text) => h('div', { class: 'empty' }, icon && R.icon(icon, 36), h('h2', {}, title), text && h('div', {}, text));
+  R.skeleton = () => h('div', {}, ['92%', '74%', '84%'].map((w) => h('div', { class: 'sk', style: { width: w } })));
+  // atalhos mostrados na barra de status: [[tecla, o que faz], ...]
+  R.keys = (list) => R.emit('keys', list);
 
   // modo de exibição global (Lista | Info): uma preferência só, vale em todas as telas com coleções
   R.mode = {

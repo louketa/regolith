@@ -493,3 +493,14 @@ fn urlcheck_keeps_order_and_reports_each_state() {
     );
     assert!(fetch_urlcheck(&up, &[], 5).is_empty());
 }
+
+#[test]
+fn weather_summary_reads_temperature_and_condition() {
+    let text =
+        "Previsão do tempo: Sao Paulo\n\n      .-.      Chuva fraca\n     (   ).    +22(23) °C\n";
+    assert_eq!(
+        parse_weather(text).unwrap().summary().as_deref(),
+        Some("22° chuva fraca")
+    );
+    assert_eq!(parse_weather("sem nada").unwrap().summary(), None);
+}

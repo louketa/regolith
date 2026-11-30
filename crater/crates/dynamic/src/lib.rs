@@ -64,6 +64,9 @@ pub struct Manifest {
     pub columns: Vec<String>,
     #[serde(default)]
     pub actions: Vec<Action>,
+    /// Command that prints the full output of the selected row (log, details); same variables as the actions.
+    #[serde(default)]
+    pub output: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +123,16 @@ impl Manifest {
     /// Runs an action for the selected row (if any); `Ok` carries a short status message.
     pub fn run_action(&self, action: &Action, row: Option<&Row>) -> Result<String, String> {
         run_action_with(self, action, row, COMMAND_TIMEOUT)
+    }
+
+    /// Everything the `output` command prints for `row` (stdout then stderr), even when it fails.
+    pub fn row_output(&self, row: &Row) -> Result<String, String> {
+        let cmd = self.output.as_deref().ok_or("esta aba não tem saída")?;
+        let env = row_env(&self.columns, row);
+        let done = run_sh(cmd, &self.dir(), &env, COMMAND_TIMEOUT)?;
+        Ok(format!("{}{}", done.stdout, done.stderr)
+            .trim_end()
+            .to_string())
     }
 }
 

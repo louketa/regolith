@@ -1,18 +1,19 @@
 // casca: barra de título, trilho lateral, roteador com transições, conexão com o WSL
 (() => {
   const { h, icon, $ } = R;
-  const ORDER = ['home', 'wtf', 'smith', 'systems', 'gpu', 'bots', 'daily', 'ssh', 'calc', 'themes', 'prospect', 'custom', 'studio', 'settings'];
-  // chaves da tela inicial (settings.toml, as mesmas do TUI) -> rota da GUI
-  const START = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', calc: 'calc' };
+  // ordem do trilho; o grupo decide onde entra o respiro entre os itens
+  const ORDER = ['wtf', 'smith', 'daily', 'systems', 'gpu', 'bots', 'ssh', 'prospect', 'custom', 'calc', 'studio', 'themes', 'settings'];
+  const GROUP = { wtf: 1, smith: 1, daily: 1, systems: 2, gpu: 2, bots: 2, ssh: 2, prospect: 3, custom: 3, calc: 3, studio: 4, themes: 4, settings: 5 };
+  // chaves da tela inicial (settings.toml, as mesmas do TUI) -> rota da GUI. O antigo Início abre a Hoje.
+  const START = { home: 'wtf', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', calc: 'calc' };
   const view = $('#view');
   const rail = $('#rail');
-  const pill = $('#railPill');
   let current = null;
   let active = null;
   let token = 0;
 
   // ---------- barra de título e janela ----------
-  $('#brandMoon').innerHTML = R.moonSvg(24);
+  $('#brandMoon').innerHTML = R.moonSvg(18);
   $('#searchIcon').append(icon('search', 16));
   const btns = { min: icon('min', 16), max: icon('max', 14), close: icon('close', 16) };
   for (const b of document.querySelectorAll('[data-win]')) {
@@ -40,13 +41,30 @@
   const items = {};
   ORDER.forEach((k) => {
     const v = R.views[k];
-    const b = h('button', { class: 'rail-item', title: `${v.label} (${k === 'settings' ? 'Ctrl+,' : 'Ctrl+' + ((ORDER.indexOf(k) + 1) % 10)})`, onclick: () => R.go(k) }, icon(v.icon, 22), h('span', {}, v.label));
+    const b = h('button', { class: 'rail-item', 'aria-label': v.label, onclick: () => R.go(k) }, icon(v.icon, 19));
     items[k] = b;
     if (k === 'settings') rail.append(h('i', { class: 'rail-spacer' }));
     rail.append(b);
   });
+  const visible = () => [...rail.querySelectorAll('.rail-item')].filter((b) => b.style.display !== 'none').map((b) => Object.keys(items).find((k) => items[k] === b));
+  // Ctrl+1..0 = posição no trilho (só as telas visíveis); Ctrl+, = Config
+  const numbered = () => visible().filter((k) => k !== 'settings');
+  const keyOf = (k) => {
+    if (k === 'settings') return 'Ctrl ,';
+    const i = numbered().indexOf(k);
+    return i >= 0 && i < 10 ? `Ctrl ${(i + 1) % 10}` : '';
+  };
+  function decorate() {
+    let before = null;
+    for (const k of visible()) {
+      items[k].classList.toggle('gap', before != null && GROUP[k] !== before && k !== 'settings');
+      before = GROUP[k];
+      const key = keyOf(k);
+      items[k].title = key ? `${R.views[k].label} (${key})` : R.views[k].label;
+    }
+  }
   // trilho do jeito escolhido: ordem e abas ocultas do settings.toml; Bots e Prospecção só quando existem
-  const KEY = { home: 'home', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', calc: 'calc', temas: 'themes', prospeccao: 'prospect', criar: 'studio' };
+  const KEY = { wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', calc: 'calc', temas: 'themes', prospeccao: 'prospect', criar: 'studio' };
   R.onSettings = () => {
     const s = R.settings;
     const order = (s.abas_ordem || []).map((k) => KEY[k]).filter(Boolean);
@@ -56,66 +74,116 @@
     if (!(s.recursos || []).includes('prospeccao')) off.add('prospect');
     if (!R.hasCustom) off.add('custom');
     for (const [k, b] of Object.entries(items)) b.style.display = off.has(k) ? 'none' : '';
+    decorate();
     if (off.has(current) && current !== 'custom') R.go('settings');
-    movePill();
   };
   R.onSettings();
 
-  // as abas visíveis, na ordem do trilho, para o pop-up de ajuda do Início
-  R.tabList = () =>
-    [...rail.querySelectorAll('.rail-item')]
-      .filter((b) => b.style.display !== 'none')
-      .map((b) => {
-        const view = Object.keys(items).find((k) => items[k] === b);
-        const i = ORDER.indexOf(view);
-        const key = view === 'settings' ? 'Ctrl ,' : i < 10 ? `Ctrl ${(i + 1) % 10}` : '';
-        return { view, key, label: R.views[view].label, icon: R.views[view].icon };
-      })
-      .filter((t) => t.view !== 'home');
+  // as abas visíveis, na ordem do trilho, para o pop-up de ajuda
+  R.tabList = () => visible().map((k) => ({ view: k, key: keyOf(k), label: R.views[k].label, icon: R.views[k].icon }));
 
-  function movePill() {
-    if (!current) return;
-    const b = items[current];
-    if (!b) return;
-    pill.style.opacity = 1;
-    pill.style.transform = `translateY(${b.offsetTop}px)`;
+  // ---------- barra de status ----------
+  const statusKeys = $('#statusKeys');
+  const statusInfo = $('#statusInfo');
+  const FIXED = [['Ctrl K', 'buscar'], ['?', 'ajuda']];
+  R.on('keys', (list) => {
+    statusKeys.replaceChildren(...[...(list || []), ...FIXED].map(([k, what]) => h('span', {}, R.kbd(k), what)));
+  });
+  const info = { daemon: null, load: null, up: null, ip: null };
+  function drawInfo() {
+    const d = info.daemon;
+    statusInfo.replaceChildren(...[
+      d && h('span', {}, h('i', { class: 'dot ' + { online: 'ok', observe: 'warn', offline: 'bad' }[d] }), { online: 'daemon online', observe: 'só observando', offline: 'daemon offline' }[d]),
+      info.load && h('span', { class: 'mono' }, 'carga ' + info.load),
+      info.up && h('span', {}, 'uptime ' + info.up),
+      info.ip && h('span', { class: 'mono' }, info.ip),
+    ].filter(Boolean));
+  }
+  async function pollStatus() {
+    const [sys, gpu] = await Promise.all([R.rpc('sysinfo').catch(() => null), R.rpc('gpu').catch(() => null)]);
+    if (sys) {
+      info.load = (sys.load || []).map((x) => x.toFixed(2)).join(' ');
+      info.up = R.fmtUptime(sys.uptime_s);
+    }
+    info.daemon = gpu && gpu.wsl ? gpu.status : null;
+    drawInfo();
+  }
+  // IP e cidade só se o dashboard (wtf.toml) tiver o painel ipinfo
+  async function pollIp() {
+    const layout = await R.rpc('home_layout');
+    for (const page of layout.pages) {
+      const p = page.panels.find((x) => x.kind === 'ipinfo');
+      if (!p) continue;
+      const r = await R.rpc('home_panel', { page: page.index, index: p.index }, 60000);
+      const d = r.data;
+      info.ip = !d ? null : d.offline ? 'sem rede' : [d.ip, d.details && d.details.city, d.details && d.details.org && d.details.org.replace(/^AS\d+\s*/, '')].filter(Boolean).join(' · ');
+      return drawInfo();
+    }
   }
 
   // ---------- roteador ----------
   R.go = (name) => {
+    if (name === 'home') name = 'wtf';
     if (name === current || !R.views[name]) return;
     const my = ++token;
     current = name;
-    Object.entries(items).forEach(([k, b]) => b.classList.toggle('active', k === name));
-    movePill();
+    Object.entries(items).forEach(([k, b]) => {
+      b.classList.toggle('active', k === name);
+      k === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    });
+    $('#brandView').textContent = '/ ' + R.views[name].label;
     try { localStorage.setItem('regolith.view', name); } catch (e) {}
     const swap = () => {
       if (my !== token) return;
       if (active && active.destroy) active.destroy();
       view.classList.remove('leaving');
       view.scrollTop = 0;
+      R.keys([]);
       active = R.views[name].render();
       view.replaceChildren(active.el);
+      if (active.keys) R.keys(active.keys);
       view.classList.remove('entering');
       void view.offsetWidth; // reinicia a animação
       view.classList.add('entering');
     };
     if (active) {
       view.classList.add('leaving');
-      setTimeout(swap, 140);
+      setTimeout(swap, 100);
     } else swap();
   };
 
+  // teclado: primeiro os atalhos globais, depois os da tela (cada tela devolve `onKey`, que diz se usou a tecla)
+  const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
   addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.key === ',') {
       e.preventDefault();
-      R.go('settings');
-    } else if (e.ctrlKey && /^[0-9]$/.test(e.key)) {
+      return R.go('settings');
+    }
+    if (e.ctrlKey && /^[0-9]$/.test(e.key)) {
       e.preventDefault();
-      R.go(ORDER[e.key === '0' ? 9 : +e.key - 1]);
+      return R.go(numbered()[e.key === '0' ? 9 : +e.key - 1]);
+    }
+    if (R.help.isOpen()) {
+      if (e.key === 'Escape' || e.key === '?') R.help.close();
+      return;
+    }
+    if (R.palette.isOpen() || e.altKey || e.metaKey || e.defaultPrevented) return;
+    const t = e.target;
+    const typing = (TYPING.test(t.tagName) && t.type !== 'checkbox') || t.isContentEditable;
+    if (typing && !e.ctrlKey) return;
+    // numa linha focada que não é a selecionada, Enter e espaço primeiro selecionam (nunca agem em outra)
+    if ((e.key === 'Enter' || e.key === ' ') && t.classList.contains('lr') && !t.classList.contains('sel') && t.tagName !== 'BUTTON') {
+      e.preventDefault();
+      return t.click();
+    }
+    // Enter e espaço num botão (ou caixa) focado são do próprio controle
+    if ((e.key === 'Enter' || e.key === ' ') && /^(BUTTON|INPUT|A|SUMMARY)$/.test(t.tagName)) return;
+    if (active && active.onKey && active.onKey(e)) return e.preventDefault();
+    if (e.key === '?' && !e.ctrlKey) {
+      e.preventDefault();
+      R.help.toggle();
     }
   });
-  addEventListener('resize', movePill);
 
   // ---------- conexão ----------
   const conn = $('#conn');
@@ -130,6 +198,7 @@
       down.classList.remove('on');
       clearTimeout(retry);
       R.resubscribe();
+      pollStatus().catch(() => {});
       return true;
     } catch (e) {
       return false;
@@ -185,15 +254,15 @@
   R.palette.init();
   (async () => {
     // a tela inicial é a do settings.toml (guardada em cache para abrir certo antes de o backend responder)
-    let start = START[R.settings.inicio] || 'home';
+    let start = START[R.settings.inicio] || 'wtf';
     // #tela[/seção][?mode=list|info]: atalhos de linha de comando (`regolith-gui.exe gpu/qwen`)
     const [route, query] = location.hash.slice(1).split('?');
     const [viewName, section] = route.split('/');
-    if (R.views[viewName]) start = viewName;
+    if (R.views[viewName] || viewName === 'home') start = viewName;
     if (section) R.initialSection = section;
     const m = /mode=(list|info)/.exec(query || '');
     if (m) R.mode.set(m[1]);
-    R.go(R.views[start] ? start : 'home');
+    R.go(R.views[start] || start === 'home' ? start : 'wtf');
     stage('ligando o WSL', 20, 70);
     // o WSL pode demorar a subir (principalmente depois do Modo Jogo): tenta algumas vezes antes de reclamar
     let up = false;
@@ -206,5 +275,7 @@
     await R.rpc('settings').then((d) => R.applySettings(d.values)).catch(() => {});
     hideSplash();
     R.refreshCustom().catch(() => {});
+    R.poll(pollStatus, 15);
+    R.poll(pollIp, 600);
   })();
 })();

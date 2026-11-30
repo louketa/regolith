@@ -191,6 +191,11 @@ impl Api {
                     .stop_in_background();
                 Ok(Value::Null)
             }
+            "system_restart" => {
+                self.service(&text("project"), &text("id"))?
+                    .restart_in_background();
+                Ok(Value::Null)
+            }
             "system_log" => Ok(json!(
                 self.service(&text("project"), &text("id"))?.log_tail(200)
             )),

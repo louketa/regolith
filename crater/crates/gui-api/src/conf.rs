@@ -38,6 +38,7 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
         "dyn_list" => Ok(dyn_list()),
         "dyn_fetch" => dyn_fetch(args),
         "dyn_action" => dyn_action(args),
+        "dyn_output" => dyn_output(args),
         _ => return None,
     })
 }
@@ -58,6 +59,8 @@ fn groups() -> Value {
     json!({
         "rest": groups.rest(),
         "list": groups.list().iter().map(|g| g.nome.as_str()).collect::<Vec<_>>(),
+        // modos que pedem confirmação antes de iniciar/parar (`confirmar` no modos.toml)
+        "confirm": groups.list().iter().map(|g| g.confirmar).collect::<Vec<_>>(),
     })
 }
 
@@ -69,12 +72,22 @@ fn manifest(id: &str) -> anyhow::Result<dynamic::Manifest> {
     dynamic::Manifest::parse(&std::fs::read_to_string(file)?).map_err(|e| anyhow::anyhow!(e))
 }
 
+/// A ação usa a linha escolhida (as variáveis que só existem com uma linha).
+fn uses_row(run: &str) -> bool {
+    ["FIELD_", "COL_", "ROW"]
+        .iter()
+        .any(|v| run.contains(&format!("${v}")) || run.contains(&format!("${{{v}")))
+}
+
 fn dyn_list() -> Value {
     json!(confedit::tab_files(&home()).into_iter().map(|(id, _)| match manifest(&id) {
         Ok(m) => json!({
             "id": id, "name": m.name, "description": m.description, "refresh": m.refresh,
             "view": match m.view { dynamic::View::List => "list", dynamic::View::Table => "table", dynamic::View::Text => "text" },
-            "actions": m.actions.iter().map(|a| json!({"key": a.key.to_string(), "label": a.label, "confirm": a.confirm})).collect::<Vec<_>>(),
+            "output": m.output.is_some(),
+            // `row`: a ação usa a linha escolhida
+            "actions": m.actions.iter().map(|a| json!({"key": a.key.to_string(), "label": a.label, "confirm": a.confirm,
+                "row": uses_row(&a.run)})).collect::<Vec<_>>(),
         }),
         Err(e) => json!({"id": id, "name": id, "broken": format!("{e:#}")}),
     }).collect::<Vec<_>>())
@@ -91,15 +104,8 @@ fn dyn_fetch(args: &Value) -> anyhow::Result<Value> {
     }))
 }
 
-/// O comando vem do manifesto; a linha escolhida só chega a ele por variável de ambiente.
-fn dyn_action(args: &Value) -> anyhow::Result<Value> {
-    let m = manifest(text(args, "tab"))?;
-    let key = text(args, "key");
-    let Some(action) = m.actions.iter().find(|a| a.key.to_string() == key) else {
-        bail!("ação desconhecida");
-    };
-    let row = args
-        .get("row")
+fn row_of(args: &Value) -> Option<dynamic::Row> {
+    args.get("row")
         .filter(|r| r.is_object())
         .map(|r| dynamic::Row {
             raw: text(r, "raw").to_string(),
@@ -109,7 +115,25 @@ fn dyn_action(args: &Value) -> anyhow::Result<Value> {
                 .flatten()
                 .filter_map(|c| c.as_str().map(String::from))
                 .collect(),
-        });
+        })
+}
+
+fn dyn_output(args: &Value) -> anyhow::Result<Value> {
+    let m = manifest(text(args, "tab"))?;
+    let row = row_of(args).context("escolha uma linha")?;
+    m.row_output(&row)
+        .map(|t| json!(t))
+        .map_err(|e| anyhow::anyhow!(e))
+}
+
+/// O comando vem do manifesto; a linha escolhida só chega a ele por variável de ambiente.
+fn dyn_action(args: &Value) -> anyhow::Result<Value> {
+    let m = manifest(text(args, "tab"))?;
+    let key = text(args, "key");
+    let Some(action) = m.actions.iter().find(|a| a.key.to_string() == key) else {
+        bail!("ação desconhecida");
+    };
+    let row = row_of(args);
     m.run_action(action, row.as_ref())
         .map(|msg| json!(msg))
         .map_err(|e| anyhow::anyhow!(e))

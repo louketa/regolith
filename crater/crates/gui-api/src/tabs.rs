@@ -194,7 +194,10 @@ fn home_panel(api: &Api, args: &Value) -> anyhow::Result<Value> {
             Kind::Calendar => json!({}),
             Kind::Weather { city } => {
                 let w = home_src::fetch_weather(&f, city)?;
-                json!({"text": lines_text(w.lines.iter().map(|l| l.spans.iter().map(|sp| sp.content.as_ref())))})
+                json!({
+                    "text": lines_text(w.lines.iter().map(|l| l.spans.iter().map(|sp| sp.content.as_ref()))),
+                    "summary": w.summary(),
+                })
             }
             Kind::System { url } => {
                 let up = home_src::check_url(&f, url, 5);

@@ -1,5 +1,5 @@
 // CONFIGURAÇÕES: o que vale para os dois lados (settings.toml, igual à tela CONFIG do TUI), o Zebar do Windows e as opções
-// da janela (host.json, só existem na GUI).
+// da janela (host.json, só existem na GUI). Três colunas; tudo salva ao alternar.
 (() => {
   const { h, icon } = R;
 
@@ -9,28 +9,38 @@
     label: 'Config',
     icon: 'gear',
     render() {
-      const root = h('div', { class: 'set-wrap' });
-      const head = h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Configurações'), h('p', {}, 'o que vale no TUI e na GUI, mais as opções da janela')), h('div', { class: 'grow' }));
       let shared = null;
       let zebar = null;
       let mic = null;
       let hostSt = R.hostState;
+      let query = '';
+      let focusTab = null;
+
+      const search = R.search('Filtrar configurações', (v) => { query = v; filter(); }, '260px');
+      const head = R.head('Configurações', 'o que vale no TUI e na GUI, mais as opções da janela · salva ao alternar', search.el);
+      const cols = h('div', { class: 'grid grid-cols-3 items-start gap-3 max-[1180px]:grid-cols-2' });
+      const foot = h('div', { class: 'text-[11.5px] text-dim' });
+      const el = h('div', { class: 'screen' }, head.el, cols, foot);
 
       // um interruptor com resposta imediata: vira na hora e volta se o backend recusar
-      const toggle = (get, set) => {
-        const b = h('button', { class: 'switch' + (get() ? ' on' : '') });
-        b.addEventListener('click', async () => {
+      const toggle = (label, get, set) => {
+        const b = R.toggle(!!get(), label, async () => {
           const next = !b.classList.contains('on');
-          b.classList.toggle('on', next);
+          b.set(next);
           b.classList.add('busy');
-          try { await set(next); } catch (e) { b.classList.toggle('on', !next); R.toast(e.message, 'err'); }
+          try { await set(next); } catch (e) { b.set(!next); R.toast(e.message, 'err'); }
           b.classList.remove('busy');
         });
-        b.sync = () => b.classList.toggle('on', !!get());
+        b.sync = () => b.set(!!get());
         return b;
       };
-      const row = (ico, title, sub, control, tag) =>
-        h('div', { class: 'set-row' }, h('div', { class: 'set-ico' }, icon(ico, 18)), h('div', { class: 'set-main' }, h('b', {}, title, tag && h('i', { class: 'tag' }, tag)), h('span', {}, sub)), control);
+      // linha: título, explicação e controle; `data-find` é o que o filtro procura
+      const row = (title, sub, control, o = {}) =>
+        h('div', { class: 'set-row flex items-center gap-3 border-t border-line py-2' + (o.cls || ''), 'data-find': `${title} ${sub || ''} ${o.find || ''}`.toLowerCase() },
+          o.icon && h('span', { class: 'text-dim' }, icon(o.icon, 14)),
+          h('div', { class: 'min-w-0 flex-1' }, h('div', { class: 'font-semibold' + (o.titleCls || '') }, title), sub && h('div', { class: 'mt-0.5 text-[11.5px] text-dim' + (o.subCls || '') }, sub)),
+          control);
+      const card = (title, extra, ...kids) => h('section', { class: 'card !px-4 !pt-1 !pb-2' }, h('div', { class: 'flex items-center gap-2 py-2.5' }, h('span', { class: 'lbl grow' }, title), extra), kids);
 
       const saveShared = async (key, value) => {
         const d = await R.rpc('settings_set', { key, value });
@@ -54,56 +64,91 @@
 
       const hostRows = {};
       function refreshHost() {
-        for (const [k, r] of Object.entries(hostRows)) {
+        for (const r of Object.values(hostRows)) {
           r.sw.sync();
-          r.row.classList.toggle('off', r.blocked ? r.blocked() : false);
+          const blocked = r.blocked ? r.blocked() : false;
+          r.row.classList.toggle('opacity-45', blocked);
+          r.sw.disabled = blocked;
         }
       }
 
-      function build() {
-        const g1 = h('div', { class: 'set-group rise', style: { animationDelay: '60ms' } }, h('div', { class: 'eyebrow' }, 'TUI e GUI'));
-        const card1 = h('div', { class: 'set-card' });
-        const swAnim = toggle(() => shared.values.animacoes, (v) => saveShared('animacoes', v));
-        card1.append(row('bolt', 'Animações', 'transições entre telas e movimento da interface', swAnim));
-        const choices = h('div', { class: 'set-choices' }, shared.screens.map((s) => h('button', {
-          class: s.key === shared.values.inicio ? 'on' : '', 'data-k': s.key,
-          onclick: async (e) => {
-            try { await saveShared('inicio', s.key); choices.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.k === s.key)); } catch (er) { R.toast(er.message, 'err'); }
-          },
-        }, s.label)));
-        card1.append(row('home', 'Tela inicial', 'onde o regolith abre (no TUI a linha de comando ainda vence)', choices));
-        const swMini = toggle(() => shared.values.mini, async (v) => { const d = await saveShared('mini', v); if (d.aviso) R.toast(d.aviso.msg, d.aviso.ok ? 'ok' : 'err'); });
-        card1.append(row('terminal', 'Painel mini', 'painel lateral nas janelas do tmux; desligado, não volta com o tmux', swMini));
-        if (zebar && zebar.available) {
-          const swZ = toggle(() => zebar.enabled, async (v) => { zebar = (await R.rpc('zebar_set', { on: v }, 20000)); R.toast(v ? 'Zebar ligado' : 'Zebar desligado — a barra do Windows voltou', 'ok'); });
-          card1.append(row('window', 'Zebar', 'a sidebar do Windows; desligada, a barra de tarefas nativa volta e o regolith lembra a escolha', swZ));
-        }
-        if (mic && mic.available) {
-          const swM = toggle(() => mic.enabled, async (v) => { mic = await R.rpc('mic_set', { on: v }); R.toast(v ? 'Microfone sempre ligado' : 'Microfone só com /ouvir', 'ok'); });
-          card1.append(row('bolt', 'Microfone', 'sempre ouvindo no Claude: record dita, finish envia (usa a placa)', swM));
-        }
-        g1.append(card1);
+      function filter() {
+        cols.querySelectorAll('.set-row').forEach((r) => (r.style.display = !query || r.dataset.find.includes(query) ? '' : 'none'));
+      }
 
-        const g2 = h('div', { class: 'set-group rise', style: { animationDelay: '120ms' } }, h('div', { class: 'eyebrow' }, 'Janela (só GUI)'));
-        const card2 = h('div', { class: 'set-card' });
+      function general() {
+        const choices = h('div', { class: 'mt-2 flex flex-wrap gap-1.5' }, shared.screens.map((s) => h('button', {
+          class: 'chip !h-[26px] !px-2.5' + (s.key === shared.values.inicio ? ' acc' : ''),
+          'aria-pressed': s.key === shared.values.inicio ? 'true' : 'false',
+          onclick: async () => { try { await saveShared('inicio', s.key); build(); } catch (e) { R.toast(e.message, 'err'); } },
+        }, s.key === 'wtf' ? 'Hoje' : s.label)));
+        return card('TUI e GUI', null,
+          row('Animações', 'transições entre telas e movimento da interface', toggle('Animações', () => shared.values.animacoes, (v) => saveShared('animacoes', v))),
+          h('div', { class: 'set-row border-t border-line py-2.5', 'data-find': 'tela inicial onde o regolith abre' },
+            h('div', { class: 'font-semibold' }, 'Tela inicial'),
+            h('div', { class: 'mt-0.5 text-[11.5px] text-dim' }, 'onde o regolith abre (no TUI a linha de comando ainda vence; na GUI, Início e WTF são a Hoje)'),
+            choices),
+          row('Painel mini', 'painel lateral nas janelas do tmux; desligado, não volta com o tmux', toggle('Painel mini', () => shared.values.mini, async (v) => { const d = await saveShared('mini', v); if (d.aviso) R.toast(d.aviso.msg, d.aviso.ok ? 'ok' : 'err'); })),
+          zebar && zebar.available && row('Zebar', 'a sidebar do Windows; desligada, a barra de tarefas nativa volta e o regolith lembra a escolha',
+            toggle('Zebar', () => zebar.enabled, async (v) => { zebar = await R.rpc('zebar_set', { on: v }, 20000); R.toast(v ? 'Zebar ligado' : 'Zebar desligado — a barra do Windows voltou', 'ok'); })),
+          mic && mic.available && row('Microfone', 'sempre ouvindo no Claude: record dita, finish envia (usa a placa)',
+            toggle('Microfone', () => mic.enabled, async (v) => { mic = await R.rpc('mic_set', { on: v }); R.toast(v ? 'Microfone sempre ligado' : 'Microfone só com /ouvir', 'ok'); })));
+      }
+
+      function windowCard() {
         const os = OS_NAME[(hostSt && hostSt.os) || 'windows'];
-        const hostRow = (key, ico, title, sub, opts = {}) => {
-          const sw = toggle(() => hostSt && hostSt[key], saveHost(key));
-          const r = row(ico, title, sub, sw, opts.tag);
-          hostRows[key] = { row: r, sw, blocked: opts.blocked };
-          card2.append(r);
-        };
         const noTray = () => !(hostSt && hostSt.caps && hostSt.caps.tray);
-        hostRow('autostart', 'power', `Iniciar com ${os}`, 'abre o regolith sozinho quando você entra');
-        hostRow('background', 'moon', 'Manter em segundo plano', noTray() ? 'indisponível aqui: este sistema não tem a bandeja que a janela usa' : 'fechar a janela só a esconde; o regolith fica na bandeja (clique no ícone para abrir)', { blocked: noTray });
-        hostRow('start_hidden', 'moon', 'Abrir escondida na bandeja', 'ao iniciar com o sistema, sem mostrar a janela', { blocked: () => noTray() || !hostSt.background });
-        hostRow('on_top', 'pin', 'Sempre no topo', 'a janela fica acima das outras');
-        hostRow('pause_hidden', 'pause', 'Pausar quando oculta', 'minimizada ou na bandeja, as telas param de atualizar (poupa CPU e o WSL)');
-        card2.append(h('div', { class: 'set-row' }, h('div', { class: 'set-ico' }, icon('list', 18)), h('div', { class: 'set-main' }, h('b', {}, 'Exibição das listas'), h('span', {}, 'Lista ou Info em todas as telas com coleções')), R.mode.seg(() => {}).el));
-        g2.append(card2);
+        const hostRow = (key, title, sub, blocked) => {
+          const sw = toggle(title, () => hostSt && hostSt[key], saveHost(key));
+          const r = row(title, sub, sw);
+          hostRows[key] = { row: r, sw, blocked };
+          return r;
+        };
+        return card('Janela (só GUI)', null,
+          hostRow('autostart', `Iniciar com ${os}`, 'abre o regolith sozinho quando você entra'),
+          hostRow('background', 'Manter em segundo plano', noTray() ? 'indisponível aqui: este sistema não tem a bandeja que a janela usa' : 'fechar a janela só a esconde; o regolith fica na bandeja (clique no ícone para abrir)', noTray),
+          hostRow('start_hidden', 'Abrir escondida na bandeja', 'ao iniciar com o sistema, sem mostrar a janela', () => noTray() || !hostSt.background),
+          hostRow('on_top', 'Sempre no topo', 'a janela fica acima das outras'),
+          hostRow('pause_hidden', 'Pausar quando oculta', 'minimizada ou na bandeja, as telas param de atualizar (poupa CPU e o WSL)'),
+          row('Exibição das listas', 'Lista ou Info em SSH, Mr Smith, Bots e Renders', R.mode.seg(() => {}).el));
+      }
 
-        // grupo > modo > sistema; ligado = aparece nas listas
-        const g3 = h('div', { class: 'set-group rise', style: { animationDelay: '150ms' } }, h('div', { class: 'eyebrow' }, 'Sistemas nas listas (ocultar não apaga nem para nada)'));
+      async function move(key, delta) {
+        focusTab = key;
+        try { await saveShared('mover_aba', { alvo: key, delta }); build(); } catch (e) { R.toast(e.message, 'err'); }
+      }
+
+      function tabsCard() {
+        const count = h('span', { class: 'chip' });
+        const recount = () => (count.textContent = `${shared.order.filter((k) => !shared.values.abas_ocultas.includes(k)).length} de ${shared.order.length} visíveis`);
+        recount();
+        let dragged = null;
+        const rows = shared.order.map((k, i) => {
+          const label = (shared.tabs.find((t) => t.key === k) || {}).label || k;
+          const sw = toggle(label, () => !shared.values.abas_ocultas.includes(k), async (v) => { await saveShared('aba', { alvo: k, oculto: !v }); recount(); });
+          const r = row(label, k, h('div', { class: 'flex items-center gap-1.5' },
+            R.iconBtn('arrow', `Subir ${label}`, () => move(k, -1), { small: true, tone: '-rotate-90', disabled: i === 0 }),
+            R.iconBtn('arrow', `Descer ${label}`, () => move(k, 1), { small: true, tone: 'rotate-90', disabled: i === shared.order.length - 1 }),
+            sw), { subCls: ' mono', cls: ' cursor-grab' });
+          r.dataset.tab = k;
+          r.draggable = true;
+          r.addEventListener('dragstart', (e) => { dragged = i; e.dataTransfer.setData('text/plain', k); });
+          r.addEventListener('dragover', (e) => e.preventDefault());
+          r.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            if (dragged == null || dragged === i) return;
+            const key = shared.order[dragged];
+            const step = Math.sign(i - dragged);
+            // o backend move um passo por vez
+            for (let n = 0; n < Math.abs(i - dragged); n++) await move(key, step);
+          });
+          return r;
+        });
+        return card('Abas · mostrar, ocultar, reordenar', count, rows);
+      }
+
+      // grupo > modo > sistema; ligado = aparece nas listas
+      function systemsCard() {
         const all = shared.systems.filter((x) => x.project);
         const isHidden = (target) => shared.values.ocultos.includes(target);
         const target = (s) => `${s.project}/${s.id}`;
@@ -119,40 +164,28 @@
           }
           build();
         };
-        const cards = [...new Set(all.map((s) => s.grupo))].map((grupo) => {
+        const rows = [];
+        for (const grupo of [...new Set(all.map((s) => s.grupo))]) {
           const mine = all.filter((s) => s.grupo === grupo);
-          const card = h('div', { class: 'set-card' });
-          card.append(row('server', grupo, 'o grupo inteiro', toggle(() => mine.some((s) => !hidden(s)), (v) => setSystems(mine, v))));
+          const off = mine.every(hidden);
+          rows.push(row(grupo, '', toggle(grupo, () => !off, (v) => setSystems(mine, v)), { icon: 'server', titleCls: ' capitalize', find: mine.map((s) => s.name).join(' ') }));
           for (const modo of [...new Set(mine.map((s) => s.modo))]) {
             const here = mine.filter((s) => s.modo === modo);
-            card.append(row('bolt', modo, `tudo de ${grupo} em ${modo}`, toggle(() => here.some((s) => !hidden(s)), (v) => setSystems(here, v))));
+            rows.push(row(modo, '', toggle(`${grupo} ${modo}`, () => here.some((s) => !hidden(s)), (v) => setSystems(here, v)), { icon: 'bolt', cls: ' pl-5' + (off ? ' opacity-45' : ''), find: grupo + ' ' + here.map((s) => s.name).join(' ') }));
             for (const s of here) {
-              const r = row('list', s.name, s.id, toggle(() => !hidden(s), (v) => setSystems([s], v)));
-              r.classList.toggle('off', hidden(s));
-              r.classList.add('pl-12');
-              card.append(r);
+              rows.push(row(s.name, '', toggle(s.name, () => !hidden(s), (v) => setSystems([s], v)), { cls: ' pl-10' + (hidden(s) ? ' opacity-45' : ''), titleCls: ' !font-normal', find: `${grupo} ${modo} ${s.id}` }));
             }
           }
-          return card;
-        });
-        g3.append(h('div', { class: 'flex flex-col gap-3' }, cards));
-
-        // abas do trilho (e da faixa do TUI): mostrar, ocultar e reordenar
-        const g4 = h('div', { class: 'set-group rise', style: { animationDelay: '165ms' } }, h('div', { class: 'eyebrow' }, 'Abas (mostrar, ocultar e reordenar)'));
-        const card4 = h('div', { class: 'set-card' });
-        const move = async (alvo, delta) => { try { await saveShared('mover_aba', { alvo, delta }); build(); } catch (e) { R.toast(e.message, 'err'); } };
-        for (const k of shared.order) {
-          const label = (shared.tabs.find((t) => t.key === k) || {}).label || k;
-          const sw = toggle(() => !shared.values.abas_ocultas.includes(k), (v) => saveShared('aba', { alvo: k, oculto: !v }));
-          card4.append(row('list', label, k, h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
-            h('button', { class: 'btn sm', title: 'subir', onclick: () => move(k, -1) }, '↑'),
-            h('button', { class: 'btn sm', title: 'descer', onclick: () => move(k, 1) }, '↓'), sw)));
         }
-        g4.append(card4);
+        return card('Sistemas nas listas e no Ctrl K', null, h('div', { class: 'pb-1 text-[11.5px] text-dim' }, 'ocultar não apaga nem para nada'), rows);
+      }
 
-        const foot = h('div', { class: 'set-foot rise', style: { animationDelay: '180ms' } }, `Arquivo compartilhado: ${shared.file}`);
-        root.replaceChildren(head, g1, g4, g3, g2, foot);
+      function build() {
+        cols.replaceChildren(h('div', { class: 'col' }, general(), windowCard()), tabsCard(), systemsCard());
+        foot.textContent = `Arquivo compartilhado: ${shared.file}`;
         refreshHost();
+        filter();
+        if (focusTab) cols.querySelector(`[data-tab="${focusTab}"] .switch`)?.focus();
       }
 
       const offHost = R.on('host', ({ state }) => {
@@ -161,11 +194,26 @@
         if (shared) first ? build() : refreshHost(); // o estado da janela chegou depois da tela: redesenha com os textos certos
       });
       R.host('host');
+      cols.replaceChildren(h('div', { class: 'card' }, R.skeleton()));
       R.rpc('settings', {}, 25000).then((d) => { shared = d; zebar = d.zebar; mic = d.mic; R.applySettings(d.values); build(); }).catch((e) => {
-        root.replaceChildren(head, h('div', { class: 'err' }, e.message));
+        cols.replaceChildren(h('div', { class: 'card err col-span-full' }, e.message));
       });
-      root.append(head);
-      return { el: root, destroy: offHost };
+
+      return {
+        el,
+        keys: [['Espaço', 'alternar'], ['Shift ↑↓', 'reordenar aba'], ['/', 'filtrar']],
+        onKey: (e) => {
+          if (e.ctrlKey) return false;
+          if (e.key === '/') search.input.focus();
+          else if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            const tab = e.target.closest?.('[data-tab]')?.dataset.tab;
+            if (!tab || !shared) return false;
+            move(tab, e.key === 'ArrowUp' ? -1 : 1);
+          } else return false;
+          return true;
+        },
+        destroy: offHost,
+      };
     },
   };
 })();

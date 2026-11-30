@@ -36,12 +36,12 @@ try {
 <div class="bar"><i id="bootBar"></i></div>
 <small id="bootStep">abrindo a janela</small>
 </div>
-<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+<div class="bg" aria-hidden="true"></div>
 
 <div class="app" id="app">
   <header class="titlebar" id="titlebar">
-    <div class="brand"><span class="brand-moon" id="brandMoon"></span><span class="brand-name">regolith</span></div>
-    <button class="search-pill" id="searchPill"><span id="searchIcon"></span><span>Buscar ou executar…</span><kbd>Ctrl K</kbd></button>
+    <div class="brand"><span class="brand-moon" id="brandMoon" aria-hidden="true"></span><span class="brand-name">regolith</span><span class="brand-view" id="brandView"></span></div>
+    <button class="search-pill" id="searchPill" aria-label="Buscar ou executar"><span id="searchIcon"></span><span>Buscar ou executar…</span><kbd>Ctrl K</kbd></button>
     <div class="conn" id="conn"><i></i><span>conectando</span></div>
     <div class="winbtns">
       <button data-win="min" aria-label="Minimizar"></button>
@@ -49,8 +49,9 @@ try {
       <button data-win="close" class="close" aria-label="Fechar"></button>
     </div>
   </header>
-  <nav class="rail" id="rail"><i class="rail-pill" id="railPill"></i></nav>
+  <nav class="rail" id="rail" aria-label="Principal"></nav>
   <main class="view" id="view"></main>
+  <footer class="statusbar"><div id="statusKeys"></div><div id="statusInfo"></div></footer>
 </div>
 
 <div class="palette-wrap" id="paletteWrap"></div>

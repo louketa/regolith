@@ -5,6 +5,7 @@
 @layer theme, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./ui.css" layer(components);
 @import "./legacy.css" layer(components);
 
 @source "../ui/js";
@@ -18,15 +19,31 @@
   --color-bg: var(--bg);
   --color-bg-alt: var(--bg-alt);
   --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-inset: var(--inset);
+  --color-line: var(--border);
+  --color-tint: var(--tint);
   --color-fg: var(--fg);
+  --color-muted: var(--dim);
   --color-dim: var(--dim);
   --color-subtle: var(--subtle);
   --color-stroke: var(--stroke);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
   --color-accent1: var(--accent1);
   --color-accent2: var(--accent2);
+  --color-ok: var(--x-green);
+  --color-warn: var(--x-yellow);
+  --color-err: var(--x-red);
+  --color-info: var(--x-blue);
+  --color-hot: var(--x-accent1);
   --color-red: var(--red);
   --color-green: var(--green);
   --color-yellow: var(--yellow);
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+  --radius-chip: 6px;
   --font-sans: var(--sans);
   --font-mono: var(--mono);
 }

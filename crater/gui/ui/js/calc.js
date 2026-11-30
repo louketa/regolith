@@ -53,7 +53,7 @@
       const right = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
         h('div', { class: 'card' }, h('h3', {}, 'Histórico'), hist),
         h('div', { class: 'card' }, h('h3', {}, 'Variáveis'), vars));
-      const el = h('div', {}, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Calc'), h('p', {}, 'digite e aperte Enter · x = 5 guarda variável · ans é o último resultado'))), R.stagger(h('div', { class: 'calc' }, left, right), 90));
+      const el = h('div', { class: 'screen' }, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Calc'), h('p', {}, 'digite e aperte Enter · x = 5 guarda variável · ans é o último resultado'))), R.stagger(h('div', { class: 'calc' }, left, right), 90));
       setTimeout(() => input.focus(), 400);
       return { el };
     },

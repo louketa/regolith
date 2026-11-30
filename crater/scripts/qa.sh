@@ -4,6 +4,7 @@
 # `run` only starts them.
 #   qa.sh status          check, state, when, seconds, detail
 #   qa.sh run [name]      all checks, or only one
+#   qa.sh log <name>      the saved output of the last run of one check
 # qa.conf (QA_CONF), one check per line: name|directory|command
 set -u
 CONF="${QA_CONF:-$HOME/.config/regolith/configuracoes/qa.conf}"
@@ -56,5 +57,6 @@ case "${1:-status}" in
     echo "rodando em segundo plano"
     ;;
   worker) worker "${2:-}" ;;
-  *) echo "uso: qa.sh status | run [nome]" >&2; exit 2 ;;
+  log) tail -n 400 "$STATE/$(slug "${2:-}").log" 2>/dev/null || echo "ainda sem saída: rode a checagem" ;;
+  *) echo "uso: qa.sh status | run [nome] | log <nome>" >&2; exit 2 ;;
 esac

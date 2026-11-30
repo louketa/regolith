@@ -58,7 +58,7 @@
       }
       const stop = R.poll(async () => { await update(); await pollLog(); }, 2);
       const modeSeg = R.mode.seg((k) => { mode = k; update(); });
-      const el = h('div', {}, banner, h('div', { style: { display: 'flex', alignItems: 'center', marginBottom: '10px' } }, h('h3', { style: { margin: 0, flex: 1 } }, 'Ativos'), modeSeg.el), active, h('div', { class: 'card', style: { marginTop: '16px' } }, h('h3', {}, 'Histórico'), hist));
+      const el = h('div', { class: 'screen' }, R.head('Renders', 'jobs de GPU do re-motion (somente leitura)', R.gpuTabs, modeSeg.el).el, banner, h('h3', { style: { margin: 0 } }, 'Ativos'), active, h('div', { class: 'card' }, h('h3', {}, 'Histórico'), hist));
       return { el, destroy: () => { stop(); back.remove(); drawer.remove(); } };
     },
   };

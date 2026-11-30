@@ -25,7 +25,7 @@
     return c;
   }
 
-  // devolve só o que mudou: { fg, dim, subtle, x_accent1, x_accent2, x_green, x_yellow, x_red, x_blue }
+  // devolve só o que mudou: { fg, dim, subtle, x_accent1, x_accent2, x_green, x_yellow, x_red, x_blue, accent_fg }
   function fix(colors, kind) {
     const bgs = ['bg', 'bg_alt', 'bg_deep'].map((k) => parse(colors[k])).filter(Boolean);
     if (!bgs.length) return {};
@@ -40,6 +40,12 @@
     for (const k of ['accent1', 'accent2', 'green', 'yellow', 'red', 'blue']) {
       const c = parse(colors[k]);
       if (c) out['x_' + k] = hex(ensure(c, bgs, 4.8, toward));
+    }
+    // texto sobre o fundo de destaque (botão primário): a opção que mais contrasta
+    const accent = parse(colors.accent2);
+    if (accent) {
+      const options = [...bgs, parse(out.fg || colors.fg), [0, 0, 0], [255, 255, 255]].filter(Boolean);
+      out.accent_fg = hex(options.slice(0, -2).find((o) => ratio(o, accent) >= 4.5) || options.reduce((a, b) => (ratio(b, accent) > ratio(a, accent) ? b : a)));
     }
     return out;
   }

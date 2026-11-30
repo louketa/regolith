@@ -126,3 +126,16 @@ fn load_dir_sorts_and_keeps_broken_manifests_visible() {
     assert!(load_dir(&dir.join("missing")).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn row_output_gets_the_row_and_keeps_stderr() {
+    let m = manifest(
+        "columns = [\"nome\"]\noutput = 'echo \"log de $FIELD_NOME\"; echo falhou >&2; exit 1'",
+    );
+    let row = Row {
+        cells: vec!["build".into()],
+        raw: "build".into(),
+    };
+    assert_eq!(m.row_output(&row).unwrap(), "log de build\nfalhou");
+    assert!(manifest("").row_output(&row).is_err());
+}

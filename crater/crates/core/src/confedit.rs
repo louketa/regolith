@@ -186,6 +186,12 @@ const TAB_FIELDS: &[Field] = &[
         List,
         "uma por linha: tecla | rótulo | comando (rótulo terminando em ? pede confirmação)",
     ),
+    f(
+        "output",
+        "Comando da saída",
+        Text,
+        "imprime o log da linha escolhida (usa $FIELD_..., como as ações)",
+    ),
 ];
 
 const SSH_FIELDS: &[Field] = &[
@@ -314,12 +320,25 @@ pub fn options(home: &Path, kind: FieldKind) -> Vec<String> {
 }
 
 /// O esquema em JSON, para a GUI.
+/// Em que bloco do formulário o campo aparece (só a GUI divide em cartões).
+pub fn section(kind: &str, key: &str) -> &'static str {
+    match (kind, key) {
+        ("sistemas", "grupo" | "modo" | "id" | "name" | "description") => "Identificação",
+        ("sistemas", "url" | "ports" | "check" | "read_only" | "db" | "only_on") => {
+            "Acesso e estado"
+        }
+        ("sistemas", _) => "Execução",
+        _ => "",
+    }
+}
+
 pub fn schema(home: &Path) -> Value {
     json!(KINDS.iter().map(|k| json!({
         "id": k.id, "label": k.label, "help": k.help, "create": k.create, "ordered": k.ordered,
         "fields": k.fields.iter().map(|f| json!({
             "key": f.key, "label": f.label, "kind": f.kind.name(), "help": f.help, "required": f.required,
             "options": options(home, f.kind),
+            "section": section(k.id, f.key),
         })).collect::<Vec<_>>(),
     })).collect::<Vec<_>>())
 }

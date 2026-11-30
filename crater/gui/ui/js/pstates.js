@@ -38,9 +38,9 @@
       const transCard = h('div', { class: 'card' }, h('h3', {}, 'Trocas recentes'), trans);
 
       const statusChip = h('span', { class: 'chip' }, '…');
-      const head = h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'P-states'), h('p', {}, 'RTX · como a GPU está sendo gerenciada, usada e limitada')), h('div', { class: 'grow' }), statusChip);
-      const col = (...c) => h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } }, ...c);
-      const root = h('div', {}, head, R.stagger(h('div', { class: 'gpu-grid' }, col(now, ladderCard), col(whoCard, transCard)), 90));
+      const head = R.head('P-states', 'RTX · como a GPU está sendo gerenciada, usada e limitada', R.gpuTabs, statusChip).el;
+      const col = (...c) => h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } }, ...c);
+      const root = h('div', { class: 'screen' }, head, R.stagger(h('div', { class: 'gpu-grid' }, col(now, ladderCard), col(whoCard, transCard)), 90));
 
       const clk = (label, v, max, unit) => h('div', { class: 'ps-clk' },
         h('div', { class: 'ps-clk-top' }, h('span', { class: 'eyebrow' }, label), h('span', { class: 'mono' }, max ? `${v} / ${max} ${unit}` : `${v} ${unit}`)),
