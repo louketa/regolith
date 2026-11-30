@@ -17,6 +17,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use regolith_core::groups::Groups;
 use regolith_core::settings::{self, Settings};
+use regolith_core::sync_state::{self, SyncState, Tone};
 use serde::{Deserialize, Serialize};
 use services::{Service, State, Status};
 use std::collections::{HashMap, VecDeque};
@@ -446,6 +447,8 @@ pub struct Panel {
     probing: Arc<AtomicBool>,
     /// A probe finished since the last `refresh`.
     fresh: Arc<AtomicBool>,
+    /// Last round of the automatic sync between machines (`hub-sync auto`), re-read on every sample.
+    sync: Option<SyncState>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -481,6 +484,7 @@ impl Panel {
             probed: Arc::default(),
             probing: Arc::default(),
             fresh: Arc::default(),
+            sync: None,
         }
     }
 
@@ -802,6 +806,7 @@ impl Panel {
         }
 
         out.push((Line::default(), None));
+        out.push((self.sync_line(now_ms() / 1000, th), None));
         out.push((
             Line::from(format!(" {}", "─".repeat(36)).fg(th.muted)),
             None,
@@ -815,6 +820,32 @@ impl Panel {
             out.push((Line::from(format!("     {why}").fg(th.muted)), None));
         }
         out
+    }
+
+    /// `SYNC` and how the last `hub-sync auto` went, cut to the pane.
+    fn sync_line(&self, now: u64, th: &Theme) -> Line<'static> {
+        let (mark, text, color) = match &self.sync {
+            None => ("·", "sem registro (abra um terminal)".to_string(), th.muted),
+            Some(state) => {
+                let (tone, text) = state.describe(now);
+                match tone {
+                    Tone::Ok => ("✓", text, th.ok),
+                    Tone::Busy => ("⟳", text, th.warn),
+                    Tone::Bad => ("✕", text, th.bad),
+                }
+            }
+        };
+        let room = usize::from(self.size.0).saturating_sub(10).max(8);
+        let text: String = if text.chars().count() > room {
+            text.chars().take(room - 1).chain(['…']).collect()
+        } else {
+            text
+        };
+        Line::from(vec![
+            " SYNC  ".fg(th.accent).bold(),
+            format!("{mark} ").fg(color),
+            text.fg(if color == th.muted { th.muted } else { th.text }),
+        ])
     }
 
     fn item_line(&self, item: Item, selected: bool, th: &Theme) -> Line<'static> {
@@ -1145,6 +1176,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
                 on_screen = shown;
                 if shown {
                     panel.settings = Settings::load(&settings_file);
+                    panel.sync = sync_state::load(home);
                     panel.ssh.reload();
                     panel.refresh();
                     panel.probe();
@@ -1327,6 +1359,29 @@ mod tests {
         assert_eq!(p.shortcut(), Some(Item::Hub));
         p.jump(false);
         assert_eq!((p.selected, p.shortcut()), (1, None));
+    }
+
+    #[test]
+    fn the_sync_line_says_how_the_last_round_went() {
+        let mut p = panel(TWO, "sync");
+        assert!(
+            text(&p)
+                .iter()
+                .any(|l| l.contains("SYNC") && l.contains("sem registro"))
+        );
+        let now = now_ms() / 1000;
+        p.sync = sync_state::parse(&format!("estado=ok\nfim={}\nresumo=enviou\n", now - 120));
+        assert!(
+            text(&p)
+                .iter()
+                .any(|l| l.contains("SYNC  ✓ enviou · há 2 min"))
+        );
+        p.sync = sync_state::parse(&format!("estado=falhou\nfim={now}\nresumo=pasta privada\n"));
+        assert!(
+            text(&p)
+                .iter()
+                .any(|l| l.contains("✕ falhou: pasta privada"))
+        );
     }
 
     #[test]

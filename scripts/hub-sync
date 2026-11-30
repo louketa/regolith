@@ -164,12 +164,19 @@ do_push() {
 do_auto() {
   local state="${XDG_STATE_HOME:-$HOME/.local/state}/regolith"
   mkdir -p "$state"
-  local stamp="$state/sync.stamp" log="$state/sync.log" news="$state/sync.news"
+  local stamp="$state/sync.stamp" log="$state/sync.log" news="$state/sync.news" sfile="$state/sync.status"
   # vários terminais e panes abrindo juntos: uma rodada só a cada 10 min
   if [ "$force" = 0 ] && [ -f "$stamp" ] && [ $(( $(date +%s) - $(stat -c %Y "$stamp") )) -lt 600 ]; then return 0; fi
   exec 9>"$state/sync.lock"
   flock -n 9 || return 0
   touch "$stamp"
+  # estado para o `hub mini` (regolith-core `sync_state`): estado=rodando|ok|falhou, inicio/fim em epoch e um resumo
+  local started
+  started=$(date +%s)
+  sync_status() {
+    printf 'estado=%s\ninicio=%s\nfim=%s\nresumo=%s\n' "$1" "$started" "$(date +%s)" "$2" >"$sfile.tmp" && mv "$sfile.tmp" "$sfile"
+  }
+  sync_status rodando ""
   export GIT_TERMINAL_PROMPT=0 # sem terminal: credencial faltando falha em vez de travar
   yes=1
   # log curto: só as últimas ~2000 linhas
@@ -177,10 +184,16 @@ do_auto() {
   {
     printf '\n######## %s\n' "$(date '+%F %T')"
     local incoming="" inq=0 hub_changed=0 dot_changed=0 out rc
-    fail() { echo "FALHOU: $1"; printf 'regolith: sync automático falhou (%s). Veja %s\n' "$1" "$log" >"$news"; }
+    fail() { echo "FALHOU: $1"; sync_status falhou "$1"; printf 'regolith: sync automático falhou (%s). Veja %s\n' "$1" "$log" >"$news"; }
     # o que veio das outras máquinas (antes de mandar o desta): é só isso que precisa ser aplicado aqui
     if has_upstream && g fetch --quiet; then incoming=$(g diff --name-only 'HEAD...@{u}'); fi
     if private_git && private_upstream && pg fetch --quiet; then inq=$(pg rev-list --count 'HEAD..@{u}'); fi
+    # outro git mexendo no repo (editor, outra sessão): espera até 30 s antes de desistir
+    local tries=0 lock
+    for lock in "$root/.git/index.lock" ${PRIVATE:+"$PRIVATE/.git/index.lock"}; do
+      while [ -e "$lock" ] && [ "$tries" -lt 30 ]; do sleep 1; tries=$((tries + 1)); done
+      [ -e "$lock" ] && { fail "git ocupado ($lock)"; return 1; }
+    done
     # o do_push depende do `set -e`, que some dentro de `if`/`$( )`: roda solto, com a saída num arquivo
     set +e
     (set -e; do_push) >"$state/sync.push" 2>&1
@@ -203,10 +216,11 @@ do_auto() {
       "$root/scripts/restore.sh" --no-packages >/dev/null || { fail "restore do orbit"; return 1; }
       command -v tmux >/dev/null && tmux info >/dev/null 2>&1 && tmux source-file "$HOME/.config/tmux/tmux.conf" || true
     fi
-    local got=() msg
-    [ -n "$incoming" ] && got+=("$(grep -c . <<<"$incoming") arquivo(s) no público")
-    [ "$inq" != 0 ] && got+=("$inq commit(s) no privado")
-    grep -q 'push ok' <<<"$out" && got+=("enviou o desta máquina")
+    local got=() short=() msg
+    [ -n "$incoming" ] && got+=("$(grep -c . <<<"$incoming") arquivo(s) no público") && short+=("recebeu público")
+    [ "$inq" != 0 ] && got+=("$inq commit(s) no privado") && short+=("recebeu privado")
+    grep -q 'push ok' <<<"$out" && got+=("enviou o desta máquina") && short+=("enviou")
+    if [ "${#short[@]}" -gt 0 ]; then sync_status ok "$(IFS=,; echo "${short[*]}" | sed 's/,/ · /g')"; else sync_status ok ""; fi
     if [ "${#got[@]}" -gt 0 ]; then
       msg="regolith: sincronizado ($(IFS=,; echo "${got[*]}" | sed 's/,/ · /g'))"
       grep -q '^orbit/home/.zshrc$' <<<"$incoming" && msg+=" · o .zshrc mudou, abra um terminal novo"

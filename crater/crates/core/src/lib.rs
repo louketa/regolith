@@ -16,4 +16,5 @@ pub mod products;
 pub mod prospect;
 pub mod settings;
 pub mod ssh_tab;
+pub mod sync_state;
 pub mod voz_conf;
