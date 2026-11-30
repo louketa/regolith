@@ -8,6 +8,30 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// `estado` (sigla) e `cidade` que vêm escolhidos, do `prospeccao.toml`. As listas são do IBGE (`locations`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+pub struct Place {
+    pub estado: String,
+    pub cidade: String,
+}
+
+impl Default for Place {
+    fn default() -> Self {
+        Self {
+            estado: "SP".into(),
+            cidade: "São Paulo".into(),
+        }
+    }
+}
+
+pub fn place(home: &Path) -> Place {
+    std::fs::read_to_string(paths::conf_file(home, "prospeccao.toml"))
+        .ok()
+        .and_then(|t| toml::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
 /// Nome em `recursos` do `settings.toml` que liga a tela.
 pub const FEATURE: &str = "prospeccao";
 

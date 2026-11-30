@@ -188,7 +188,9 @@ impl Settings {
             }
             "aba" => {
                 let key = value["alvo"].as_str().context("aba pede o alvo")?;
-                let hidden = value["oculto"].as_bool().context("aba pede verdadeiro ou falso")?;
+                let hidden = value["oculto"]
+                    .as_bool()
+                    .context("aba pede verdadeiro ou falso")?;
                 if hidden != self.tab_hidden(key) {
                     self.toggle_tab(key);
                 }
@@ -241,7 +243,12 @@ pub fn apply_mini(home: &Path, on: bool) -> anyhow::Result<String> {
         let err = String::from_utf8_lossy(&out.stderr);
         bail!("{}", err.trim().trim_start_matches("hub-mini: "));
     }
-    Ok(if on { "painel mini ligado" } else { "painel mini desligado" }.into())
+    Ok(if on {
+        "painel mini ligado"
+    } else {
+        "painel mini desligado"
+    }
+    .into())
 }
 
 #[cfg(test)]
@@ -278,7 +285,12 @@ mod tests {
         s.set("mini", &json!(false)).unwrap();
         s.save(&f).unwrap();
         // o hub-mini procura esta linha exata para não ligar o painel
-        assert!(std::fs::read_to_string(&f).unwrap().lines().any(|l| l == "mini = false"));
+        assert!(
+            std::fs::read_to_string(&f)
+                .unwrap()
+                .lines()
+                .any(|l| l == "mini = false")
+        );
         assert_eq!(Settings::load(&f), s);
         // arquivo com só uma chave: o resto fica no padrão
         std::fs::write(&f, "animacoes = false\n").unwrap();

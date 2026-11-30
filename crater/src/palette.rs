@@ -346,7 +346,7 @@ pub fn entries(c: &Catalog) -> Vec<Entry> {
         ),
         entry("Sair", "Hub", "q", "sair fechar encerrar quit", Quit),
     ];
-    // one entry per group of `grupos.toml`, before "Sistemas · Bots"
+    // one entry per group of `modos.toml`, before "Sistemas · Bots"
     let bots_at = out
         .iter()
         .position(|e| e.action == Bots)
@@ -357,7 +357,13 @@ pub fn entries(c: &Catalog) -> Vec<Entry> {
             "Local" => "local dev desenvolvimento maquina",
             _ => "grupo",
         };
-        entry(&format!("Sistemas · {name}"), "Sistemas", &(i + 1).to_string(), aliases, Group(i))
+        entry(
+            &format!("Sistemas · {name}"),
+            "Sistemas",
+            &(i + 1).to_string(),
+            aliases,
+            Group(i),
+        )
     });
     out.splice(bots_at..bots_at, group_entries);
     // WTF panels sit with the other screens, before the (possibly long) lists of what the hub has loaded

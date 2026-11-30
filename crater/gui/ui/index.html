@@ -22,9 +22,9 @@ try {
 #boot svg { width: 180px; height: 130px; }
 #boot .orbit { animation: boot-spin 2.4s linear infinite; }
 #boot .bar { width: 200px; height: 4px; border-radius: 9px; overflow: hidden; background: rgba(128,128,128,.25); }
-#boot .bar i { display: block; width: 40%; height: 100%; border-radius: 9px; background: var(--accent2, #7fc8c8); animation: boot-slide 1.1s ease-in-out infinite; }
+#boot .bar i { display: block; width: 4%; height: 100%; border-radius: 9px; background: var(--accent2, #7fc8c8); transition: width .25s linear; }
+#boot small { font: 500 12px system-ui, sans-serif; letter-spacing: 0; opacity: .6; min-height: 1.2em; }
 @keyframes boot-spin { to { offset-distance: 100%; } }
-@keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 </style>
 <svg viewBox="0 0 180 130">
   <circle cx="90" cy="65" r="38" fill="var(--fg, #d9d9d9)" opacity=".9"/>
@@ -33,7 +33,8 @@ try {
   <g transform="rotate(-18 90 65)"><circle class="orbit" r="5" fill="var(--accent2, #7fc8c8)" style="offset-path: path('M14 65a76 22 0 1 0 152 0a76 22 0 1 0 -152 0')"/></g>
 </svg>
 <span>REGOLITH</span>
-<div class="bar"><i></i></div>
+<div class="bar"><i id="bootBar"></i></div>
+<small id="bootStep">abrindo a janela</small>
 </div>
 <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
 

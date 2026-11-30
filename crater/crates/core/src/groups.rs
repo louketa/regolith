@@ -1,4 +1,4 @@
-//! Grupos da aba Sistemas, lidos de `grupos.toml`. Cada grupo diz quais sistemas entram nele:
+//! Modos da aba Sistemas (Local, Produção...), lidos de `modos.toml`. Cada modo diz quais sistemas entram nele:
 //! `projeto`, `projeto/sistema`, um padrão com um `*` (`*-prod`, `loja*`) ou `*` (o resto).
 //! Sem o arquivo (ou com ele quebrado) valem Produção (`*-prod`) e Local (o resto).
 
@@ -21,11 +21,11 @@ pub struct Groups(Vec<GroupDef>);
 #[derive(Deserialize, Default)]
 struct File {
     #[serde(default)]
-    grupo: Vec<GroupDef>,
+    modo: Vec<GroupDef>,
 }
 
 pub fn path(home: &Path) -> PathBuf {
-    paths::conf_file(home, "grupos.toml")
+    paths::conf_file(home, "modos.toml")
 }
 
 impl Default for Groups {
@@ -35,7 +35,10 @@ impl Default for Groups {
             sistemas: vec![pattern.into()],
             confirmar,
         };
-        Groups(vec![def("Produção", "*-prod", true), def("Local", "*", false)])
+        Groups(vec![
+            def("Produção", "*-prod", true),
+            def("Local", "*", false),
+        ])
     }
 }
 
@@ -48,10 +51,10 @@ fn glob(pattern: &str, name: &str) -> bool {
 impl Groups {
     pub fn parse(text: &str) -> Result<Self, String> {
         let file: File = toml::from_str(text).map_err(|e| e.to_string())?;
-        if file.grupo.is_empty() {
+        if file.modo.is_empty() {
             return Ok(Self::default());
         }
-        Ok(Groups(file.grupo))
+        Ok(Groups(file.modo))
     }
 
     pub fn load(home: &Path) -> Self {
@@ -85,13 +88,21 @@ impl Groups {
     pub fn of(&self, project: &str, id: &str) -> usize {
         let full = format!("{project}/{id}");
         let find = |test: &dyn Fn(&str) -> bool| {
-            self.0.iter().position(|g| g.sistemas.iter().any(|p| test(p)))
+            self.0
+                .iter()
+                .position(|g| g.sistemas.iter().any(|p| test(p)))
         };
         find(&|p| p == full)
             .or_else(|| find(&|p| p == project))
             .or_else(|| find(&|p| p != "*" && glob(p, project)))
             .or_else(|| find(&|p| p == "*"))
             .unwrap_or(self.0.len().saturating_sub(1))
+    }
+
+    /// Como `of`, mas o `modo` escrito no próprio sistema vence os padrões.
+    pub fn of_mode(&self, project: &str, id: &str, mode: Option<&str>) -> usize {
+        mode.and_then(|m| self.0.iter().position(|g| g.nome == m))
+            .unwrap_or_else(|| self.of(project, id))
     }
 
     /// O grupo que recebe o resto (é nele que a tela abre).
@@ -107,14 +118,17 @@ mod tests {
     #[test]
     fn default_is_prod_by_suffix_and_local() {
         let g = Groups::default();
-        assert_eq!((g.of("acme-prod", "a"), g.of("acme", "a"), g.of("prod", "a")), (0, 1, 1));
+        assert_eq!(
+            (g.of("acme-prod", "a"), g.of("acme", "a"), g.of("prod", "a")),
+            (0, 1, 1)
+        );
         assert_eq!(g.rest(), 1);
     }
 
     #[test]
     fn exact_beats_pattern_beats_rest() {
         let g = Groups::parse(
-            "[[grupo]]\nnome=\"Resto\"\nsistemas=[\"*\"]\n[[grupo]]\nnome=\"P\"\nsistemas=[\"*-prod\"]\n[[grupo]]\nnome=\"X\"\nsistemas=[\"loja\", \"app-prod/web\"]\n",
+            "[[modo]]\nnome=\"Resto\"\nsistemas=[\"*\"]\n[[modo]]\nnome=\"P\"\nsistemas=[\"*-prod\"]\n[[modo]]\nnome=\"X\"\nsistemas=[\"loja\", \"app-prod/web\"]\n",
         )
         .unwrap();
         assert_eq!(g.of("loja", "a"), 2);
@@ -126,6 +140,6 @@ mod tests {
     #[test]
     fn empty_file_is_the_default() {
         assert_eq!(Groups::parse("").unwrap(), Groups::default());
-        assert!(Groups::parse("[[grupo]]\n").is_err());
+        assert!(Groups::parse("[[modo]]\n").is_err());
     }
 }

@@ -1,0 +1,32 @@
+/* Fonte do ui/css/app.css (gerado: não edite lá). `crater/scripts/css-build.sh` recompila.
+   Telas novas ou refeitas usam classes do Tailwind; o resto ainda está no legacy.css e vai saindo tela por tela.
+   Sem o preflight do Tailwind: o reset é o do legacy.css. O que é legado fica na camada `components`,
+   então uma classe do Tailwind sempre vence. */
+@layer theme, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./legacy.css" layer(components);
+
+@source "../ui/js";
+@source "../ui/index.html";
+/* `.ring` já é o anel de progresso do legacy */
+@source not inline("ring");
+
+/* só as cores do tema ativo: nada da paleta padrão do Tailwind */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-bg-alt: var(--bg-alt);
+  --color-bg-deep: var(--bg-deep);
+  --color-fg: var(--fg);
+  --color-dim: var(--dim);
+  --color-subtle: var(--subtle);
+  --color-stroke: var(--stroke);
+  --color-accent1: var(--accent1);
+  --color-accent2: var(--accent2);
+  --color-red: var(--red);
+  --color-green: var(--green);
+  --color-yellow: var(--yellow);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+}

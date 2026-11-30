@@ -118,12 +118,16 @@ fn load_services(home: &std::path::Path) -> Vec<Arc<Service>> {
             }
         }
     }
+    services::sort_by_group(&mut all, &regolith_core::products::registered(home));
     all
 }
 
 impl Api {
     fn systems(&self) -> Vec<Arc<Service>> {
-        self.services.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.services
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     fn reload_services(&self) {
@@ -331,7 +335,7 @@ fn state_name(s: State) -> &'static str {
 
 fn status_json(s: &Status) -> Value {
     json!({
-        "project": s.project, "id": s.id, "name": s.name, "description": s.description,
+        "project": s.project, "grupo": s.group_name, "id": s.id, "name": s.name, "description": s.description,
         "url": s.url, "state": state_name(s.state), "managed": s.managed,
         "read_only": s.read_only, "error": s.error, "activity": s.activity,
     })
@@ -350,9 +354,10 @@ fn systems_json(list: &[Arc<Service>]) -> Value {
     Value::Array(
         services::statuses(&shown)
             .iter()
-            .map(|s| {
+            .zip(&shown)
+            .map(|(s, service)| {
                 let mut v = status_json(s);
-                v["group"] = json!(groups.of(&s.project, &s.id));
+                v["group"] = json!(groups.of_mode(&s.project, &s.id, service.mode()));
                 v
             })
             .collect(),

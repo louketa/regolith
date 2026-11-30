@@ -23,7 +23,11 @@ pub fn default_winhome(home: &std::path::Path) -> PathBuf {
     }
     let users = std::path::Path::new("/mnt/c/Users");
     // Windows user is usually not the Linux one: same name first, then the only real profile, then ask Windows.
-    if let Some(w) = std::env::var("USER").ok().map(|u| users.join(u)).filter(|p| p.is_dir()) {
+    if let Some(w) = std::env::var("USER")
+        .ok()
+        .map(|u| users.join(u))
+        .filter(|p| p.is_dir())
+    {
         return w;
     }
     let skip = ["Public", "Default", "Default User", "All Users"];

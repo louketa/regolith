@@ -1,0 +1,19 @@
+# Aba QA: copie para configuracoes/tabs/ e liste as checagens em configuracoes/qa.conf (exemplo: ../qa.conf).
+# Ajuste o caminho do clone se não for ~/repo/regolith.
+name = "QA"
+description = "Checagens do projeto: t roda tudo, u roda a linha escolhida"
+source = "~/repo/regolith/crater/scripts/qa.sh status"
+format = "tsv"
+view = "table"
+columns = ["checagem", "estado", "quando", "tempo", "detalhe"]
+refresh = 3
+
+[[actions]]
+key = "t"
+label = "Rodar tudo"
+run = "~/repo/regolith/crater/scripts/qa.sh run"
+
+[[actions]]
+key = "u"
+label = "Rodar esta"
+run = '~/repo/regolith/crater/scripts/qa.sh run "$FIELD_CHECAGEM"'

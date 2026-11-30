@@ -4,7 +4,6 @@
 //! graphs are shared by every window (`Feed`): one panel samples, all of them draw the same state.
 
 use crate::app::{Group, open_url};
-use regolith_core::groups::Groups;
 use crate::{home_src, inspect, projects, ssh_tab};
 use mod_gpu::Theme;
 use mod_gpu::nvidia::{GpuSample, parse_sample};
@@ -16,6 +15,7 @@ use ratatui::crossterm::event::{
 use ratatui::style::{Color, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
+use regolith_core::groups::Groups;
 use regolith_core::settings::{self, Settings};
 use serde::{Deserialize, Serialize};
 use services::{Service, State, Status};
@@ -288,7 +288,8 @@ fn area(values: &VecDeque<f64>, max: f64, width: usize, height: usize) -> Vec<Ve
     for (i, value) in values.iter().skip(skip).enumerate() {
         let x = start + i;
         // at least one dot: the floor of the graph stays visible at 0%
-        let top = (((value / max).clamp(0.0, 1.0) * levels as f64).round() as usize).clamp(1, levels);
+        let top =
+            (((value / max).clamp(0.0, 1.0) * levels as f64).round() as usize).clamp(1, levels);
         for level in 0..top {
             let row = levels - 1 - level;
             let cell = &mut cells[row / 4][x / 2];
@@ -313,7 +314,11 @@ fn blend(a: Color, b: Color, t: f64) -> Color {
 /// Top of the scale: the smallest of 25/50/100 % that holds every sample on screen, so a calm CPU still shows
 /// its peaks instead of a flat line on the floor.
 fn scale(values: &VecDeque<f64>, samples: usize) -> f64 {
-    let peak = values.iter().rev().take(samples).fold(0.0, |m: f64, v| m.max(*v));
+    let peak = values
+        .iter()
+        .rev()
+        .take(samples)
+        .fold(0.0, |m: f64, v| m.max(*v));
     [25.0, 50.0, 100.0]
         .into_iter()
         .find(|s| peak <= *s)
@@ -531,7 +536,7 @@ impl Panel {
         self.shown = self
             .services
             .iter()
-            .filter(|s| self.groups.of(s.project(), s.id()) == self.group.0)
+            .filter(|s| self.groups.of_mode(s.project(), s.id(), s.mode()) == self.group.0)
             .filter(|s| !self.settings.hides(s.project(), s.id()))
             .map(|s| (Arc::clone(s), self.status_of(s)))
             .collect();
@@ -622,7 +627,7 @@ impl Panel {
             Act::StartProject | Act::StopProject => self
                 .shown
                 .iter()
-                .filter(|(s, _)| s.project() == current.project())
+                .filter(|(s, _)| s.group_name() == current.group_name())
                 .map(|(s, _)| Arc::clone(s))
                 .collect(),
         };
@@ -747,9 +752,12 @@ impl Panel {
         }
         let mut project = None;
         for (i, (_, s)) in self.shown.iter().enumerate() {
-            if project != Some(&s.project) {
-                project = Some(&s.project);
-                out.push((Line::from(format!(" {}", s.project).fg(th.accent2)), None));
+            if project != Some(&s.group_name) {
+                project = Some(&s.group_name);
+                out.push((
+                    Line::from(format!(" {}", s.group_name).fg(th.accent2)),
+                    None,
+                ));
             }
             let (mark, color) = match s.state {
                 State::Running => ("●", th.ok),
@@ -1033,6 +1041,10 @@ fn all_systems(home: &Path) -> anyhow::Result<Vec<Arc<Service>>> {
     for name in projects::list(&projects_dir) {
         loaded.add_project(&projects_dir, &name, &root, &log_dir)?;
     }
+    services::sort_by_group(
+        &mut loaded.services,
+        &regolith_core::products::registered(home),
+    );
     Ok(loaded.services)
 }
 
@@ -1367,7 +1379,11 @@ mod tests {
         assert_eq!(scale(&calm, 10), 25.0);
         let busy: VecDeque<f64> = [90.0, 30.0, 7.0].into();
         assert_eq!(scale(&busy, 10), 100.0);
-        assert_eq!(scale(&busy, 2), 50.0, "a peak that scrolled off no longer counts");
+        assert_eq!(
+            scale(&busy, 2),
+            50.0,
+            "a peak that scrolled off no longer counts"
+        );
     }
 
     #[test]
@@ -1394,7 +1410,11 @@ mod tests {
         let low = text((40, 28));
         assert_eq!(low.len(), 3 * 3 + 2 + 1, "{low:#?}");
         assert!(low[8].starts_with(" GPU") && low[8].ends_with("2.5/10 GiB · 34% 44°C"));
-        assert!(low[1].ends_with(" 100%"), "130 % is drawn on the 100 % scale: {}", low[1]);
+        assert!(
+            low[1].ends_with(" 100%"),
+            "130 % is drawn on the 100 % scale: {}",
+            low[1]
+        );
         let mid = text((40, 34));
         assert_eq!(mid.len(), 3 * 4 + 2 + 1, "{mid:#?}");
         let tall = text((40, 48));

@@ -13,6 +13,42 @@ use regolith_core::prospect::{self, Lead, MODES, RAMOS, State};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+/// Sem acentos e em minúsculas, para o filtro.
+fn plain(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' => 'a',
+            'é' | 'ê' => 'e',
+            'í' => 'i',
+            'ó' | 'ô' | 'õ' => 'o',
+            'ú' => 'u',
+            'ç' => 'c',
+            other => other,
+        })
+        .collect()
+}
+
+use regolith_core::locations::{self, State as State_};
+
+struct Picker {
+    states: bool,
+    /// `(valor, rótulo)`.
+    items: Vec<(String, String)>,
+    filter: String,
+    selected: usize,
+}
+
+impl Picker {
+    fn matches(&self) -> Vec<&(String, String)> {
+        let filter = plain(&self.filter);
+        self.items
+            .iter()
+            .filter(|i| plain(&i.1).contains(&filter))
+            .collect()
+    }
+}
+
 const STATUSES: [&str; 5] = ["novo", "aprovado", "aberto", "recusado", "falhou"];
 
 pub struct ProspectTab {
@@ -22,8 +58,10 @@ pub struct ProspectTab {
     mode: usize,
     status: usize,
     ramo: usize,
-    city: String,
-    pub editing: bool,
+    /// Onde buscar (estado e cidade do IBGE) e a lista aberta para escolher.
+    estado: State_,
+    cidade: String,
+    picker: Option<Picker>,
     selected: usize,
     marked: BTreeSet<String>,
     expanded: bool,
@@ -41,8 +79,9 @@ impl Default for ProspectTab {
             mode: 1,
             status: 0,
             ramo: 0,
-            city: "São Paulo".into(),
-            editing: false,
+            estado: Default::default(),
+            cidade: String::new(),
+            picker: None,
             selected: 0,
             marked: BTreeSet::new(),
             expanded: false,
@@ -57,6 +96,15 @@ impl ProspectTab {
     pub fn reload(&mut self, home: PathBuf) {
         self.state = prospect::load(&home);
         self.log = prospect::log_tail(&home, 40);
+        // o estado vazio é "ainda não li o arquivo": cidade vazia quer dizer estado inteiro
+        if self.estado.uf.is_empty() {
+            let place = prospect::place(&home);
+            self.estado = State_ {
+                uf: place.estado,
+                name: String::new(),
+            };
+            self.cidade = place.cidade;
+        }
         self.home = home;
         self.selected = self.selected.min(self.visible().len().saturating_sub(1));
     }
@@ -67,6 +115,72 @@ impl ProspectTab {
             .iter()
             .filter(|l| l.mode == MODES[self.mode].0 && l.status == STATUSES[self.status])
             .collect()
+    }
+
+    /// Há uma lista aberta: ela fica com todas as teclas.
+    pub fn picking(&self) -> bool {
+        self.picker.is_some()
+    }
+
+    fn open_picker(&mut self, states: bool) {
+        let list = if states {
+            locations::states(&self.home).map(|l| l.into_iter().map(|s| (s.uf, s.name)).collect())
+        } else {
+            locations::cities(&self.home, &self.estado.uf).map(|l| {
+                let whole = (String::new(), "Estado inteiro".to_string());
+                std::iter::once(whole)
+                    .chain(l.into_iter().map(|c| (c.clone(), c)))
+                    .collect::<Vec<_>>()
+            })
+        };
+        match list {
+            Ok(items) => {
+                self.picker = Some(Picker {
+                    states,
+                    items,
+                    filter: String::new(),
+                    selected: 0,
+                })
+            }
+            Err(e) => self.notice = format!("{e:#}"),
+        }
+    }
+
+    fn pick_key(&mut self, key: KeyEvent) {
+        let Some(p) = &mut self.picker else { return };
+        let n = p.matches().len();
+        match key.code {
+            KeyCode::Esc => self.picker = None,
+            KeyCode::Down if n > 0 => p.selected = (p.selected + 1) % n,
+            KeyCode::Up if n > 0 => p.selected = (p.selected + n - 1) % n,
+            KeyCode::Backspace => {
+                p.filter.pop();
+                p.selected = 0;
+            }
+            KeyCode::Char(c) => {
+                p.filter.push(c);
+                p.selected = 0;
+            }
+            KeyCode::Enter => {
+                let chosen = p
+                    .matches()
+                    .get(p.selected)
+                    .map(|i| (i.0.clone(), i.1.clone()));
+                let states = p.states;
+                self.picker = None;
+                match chosen {
+                    Some((uf, name)) if states => {
+                        self.estado = State_ { uf, name };
+                        // outro estado: a cidade anterior não vale mais
+                        self.cidade.clear();
+                        self.open_picker(false);
+                    }
+                    Some((_, city)) => self.cidade = city,
+                    None => {}
+                }
+            }
+            _ => {}
+        }
     }
 
     fn group_name(&self) -> String {
@@ -106,16 +220,8 @@ impl ProspectTab {
     }
 
     pub fn on_key(&mut self, key: KeyEvent) {
-        if self.editing {
-            match key.code {
-                KeyCode::Enter | KeyCode::Esc => self.editing = false,
-                KeyCode::Backspace => {
-                    self.city.pop();
-                }
-                KeyCode::Char(c) => self.city.push(c),
-                _ => {}
-            }
-            return;
+        if self.picker.is_some() {
+            return self.pick_key(key);
         }
         let n = self.visible().len();
         match key.code {
@@ -150,8 +256,16 @@ impl ProspectTab {
                 self.marked.clear();
             }
             KeyCode::Char('f') => self.ramo = (self.ramo + 1) % RAMOS.len(),
-            KeyCode::Char('c') => self.editing = true,
+            KeyCode::Char('e') => self.open_picker(true),
+            KeyCode::Char('c') => self.open_picker(false),
             KeyCode::Char('b') => {
+                // o nome do estado desfaz cidades homônimas na busca
+                if self.estado.name.is_empty()
+                    && let Ok(list) = locations::states(&self.home)
+                    && let Some(s) = list.into_iter().find(|s| s.uf == self.estado.uf)
+                {
+                    self.estado = s;
+                }
                 let args = [
                     "search",
                     "--mode",
@@ -159,7 +273,11 @@ impl ProspectTab {
                     "--ramo",
                     RAMOS[self.ramo],
                     "--cidade",
-                    &self.city,
+                    &self.cidade,
+                    "--estado",
+                    &self.estado.name,
+                    "--uf",
+                    &self.estado.uf,
                 ]
                 .map(String::from);
                 self.run(args.to_vec(), "busca iniciada: acompanhe no log");
@@ -204,15 +322,7 @@ impl ProspectTab {
 fn detail(l: &Lead) -> String {
     format!(
         "{}\n{}\nTelefone: {}\nE-mail: {}\nSite: {}\nEndereço: {}\nMapa: {}\nStatus: {} · achado em {}",
-        l.name,
-        l.description,
-        l.phone,
-        l.email,
-        l.site,
-        l.address,
-        l.map,
-        l.status,
-        l.found
+        l.name, l.description, l.phone, l.email, l.site, l.address, l.map, l.status, l.found
     )
 }
 
@@ -251,11 +361,15 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
         )
     });
     let filters = format!(
-        " status: {} · ramo: {} · cidade: {}{} · grupo {group} ({group_info}) · novo intervalo: {} min",
+        " status: {} · ramo: {} · local: {}/{} · grupo {group} ({group_info}) · novo intervalo: {} min",
         STATUSES[t.status],
         RAMOS[t.ramo],
-        t.city,
-        if t.editing { "_" } else { "" },
+        if t.cidade.is_empty() {
+            "estado inteiro"
+        } else {
+            &t.cidade
+        },
+        t.estado.uf,
         t.interval
     );
     f.render_widget(
@@ -267,7 +381,28 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
     );
 
     let leads = t.visible();
-    if t.expanded && let Some(l) = leads.get(t.selected) {
+    if let Some(p) = &t.picker {
+        let items: Vec<ListItem> = p
+            .matches()
+            .iter()
+            .map(|i| ListItem::new(i.1.clone()))
+            .collect();
+        let mut state = ListState::default().with_selected(Some(p.selected));
+        let title = format!(
+            "{}: {}_  (digite para filtrar, ⏎ escolhe, Esc fecha)",
+            if p.states { "ESTADO" } else { "CIDADE" },
+            p.filter
+        );
+        f.render_stateful_widget(
+            List::new(items)
+                .block(panel(&title, th))
+                .highlight_style(th.selected()),
+            body,
+            &mut state,
+        );
+    } else if t.expanded
+        && let Some(l) = leads.get(t.selected)
+    {
         f.render_widget(
             Paragraph::new(detail(l))
                 .wrap(Wrap { trim: false })
@@ -323,7 +458,7 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
         Paragraph::new(key_hints(
             &[
                 ("b", "buscar"),
-                ("f/c", "ramo/cidade"),
+                ("f e c", "ramo/estado/cidade"),
                 ("v", "status"),
                 ("espaço *", "marcar"),
                 ("a/x", "aprovar/recusar"),

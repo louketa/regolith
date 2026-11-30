@@ -146,6 +146,8 @@ fn bracket_keys_skip_start_and_enter_the_strip_from_it() {
 #[test]
 fn start_menu_moves_with_jk_and_arrows_and_wraps() {
     let mut app = app_on(Tab::Start);
+    press(&mut app, KeyCode::Char('?'));
+    assert!(app.help);
     press(&mut app, KeyCode::Char('j'));
     press(&mut app, KeyCode::Down);
     assert_eq!(app.start_sel, 2);
@@ -160,10 +162,14 @@ fn start_menu_moves_with_jk_and_arrows_and_wraps() {
 #[test]
 fn start_enter_runs_the_selected_item() {
     let mut app = app_on(Tab::Start);
+    press(&mut app, KeyCode::Enter); // opens the popup
+    assert!(app.help && app.tab == Tab::Start);
     press(&mut app, KeyCode::Char('j')); // Dashboard WTF
     press(&mut app, KeyCode::Enter);
     assert!(app.tab == Tab::Home);
     let mut app = app_on(Tab::Start);
+    press(&mut app, KeyCode::Enter); // opens the popup
+    assert!(app.help && app.tab == Tab::Start);
     (0..crate::start_ui::ITEMS.len() - 1).for_each(|_| press(&mut app, KeyCode::Char('j')));
     press(&mut app, KeyCode::Enter); // Sair
     assert!(app.quit);
@@ -225,6 +231,7 @@ fn claude_on_start_opens_a_mode_popup_that_navigates_and_closes() {
         .iter()
         .position(|i| i.2 == 'a' && i.1 == "Claude")
         .expect("Claude in the Início");
+    press(&mut app, KeyCode::Enter); // opens the shortcuts popup
     (0..row).for_each(|_| press(&mut app, KeyCode::Char('j')));
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.claude_menu, Some(0));
@@ -820,11 +827,12 @@ fn the_list_draws_both_sub_tabs_and_only_the_projects_of_the_active_one() {
     let mut app = systems_app(&["alfa", "beta-prod"]);
     let local = render_systems(&app);
     assert!(local.contains("Produção | Local"));
-    assert!(local.contains("ALFA") && !local.contains("BETA-PROD"));
+    // o cabeçalho é o grupo: a pasta `beta-prod` aparece como BETA
+    assert!(local.contains("ALFA") && !local.contains("BETA"));
     app.select_group(Group::Prod);
     let prod = render_systems(&app);
     assert!(prod.contains("Produção | Local"));
-    assert!(prod.contains("BETA-PROD") && !prod.contains("ALFA"));
+    assert!(prod.contains("BETA") && !prod.contains("ALFA"));
 }
 
 #[test]
@@ -995,7 +1003,7 @@ fn the_palette_does_not_open_over_a_popup_or_a_text_field() {
     assert!(app.palette.is_none(), "not over the Claude account popup");
     assert!(app.claude_menu.is_some());
 
-    let mut app = app_on(Tab::Start);
+    let mut app = app_on(Tab::Home);
     app.help = true;
     press(&mut app, KeyCode::Char('/'));
     assert!(
@@ -1041,7 +1049,7 @@ fn a_daily_action_opens_the_tab_and_presses_the_key() {
 fn a_system_hit_selects_it_in_the_right_sub_tab_with_its_project_unfolded() {
     use crate::palette::Action;
     let mut app = systems_app(&["acme", "acme-prod"]);
-    app.collapsed.insert("acme-prod".into());
+    app.collapsed.insert("acme".into());
     assert_eq!(app.group, Group::Local);
     // services: acme web(0) api(1), acme-prod web(2) api(3)
     app.palette_run(Action::System(3));
@@ -1050,7 +1058,7 @@ fn a_system_hit_selects_it_in_the_right_sub_tab_with_its_project_unfolded() {
         (app.selected, app.group, app.on_header),
         (3, Group::Prod, false)
     );
-    assert!(!app.collapsed.contains("acme-prod"));
+    assert!(!app.collapsed.contains("acme"));
     assert_eq!(
         app.current().map(|s| s.id().to_string()).as_deref(),
         Some("api")
@@ -1722,4 +1730,18 @@ fn config_third_row_flips_the_mini_panel() {
     press(&mut app, KeyCode::Enter);
     assert!(!app.settings.mini, "the third row is the mini panel");
     assert!(app.settings.animacoes && app.settings.inicio == "home");
+}
+
+#[test]
+fn the_start_popup_closes_and_still_takes_tab_keys() {
+    for close in [KeyCode::Esc, KeyCode::Char('q'), KeyCode::Char('?')] {
+        let mut app = app_on(Tab::Start);
+        press(&mut app, KeyCode::Char('?'));
+        press(&mut app, close);
+        assert!(!app.help && !app.quit && app.tab == Tab::Start);
+    }
+    let mut app = app_on(Tab::Start);
+    press(&mut app, KeyCode::Char('?'));
+    press(&mut app, KeyCode::Char('S'));
+    assert!(!app.help && app.tab == Tab::Systems);
 }

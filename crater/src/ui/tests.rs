@@ -121,10 +121,7 @@ fn modos_outside_wsl_keeps_tab_switching_and_quit_and_ignores_gpu_keys() {
     }
     assert!(!app.quit && app.tab == Tab::Modos && !app.modo_error_open);
     press(&mut app, KeyCode::Char(']'));
-    assert!(
-        app.tab == Tab::Ssh,
-        "] goes to the next tab (SSH)"
-    );
+    assert!(app.tab == Tab::Ssh, "] goes to the next tab (SSH)");
     press(&mut app, KeyCode::Char(']'));
     assert!(app.tab == Tab::Studio, "CRIAR is the last one");
     press(&mut app, KeyCode::Char(']'));
@@ -212,10 +209,11 @@ fn the_editor_screen_draws_lists_forms_and_typing() {
     app.tab = Tab::Studio;
     app.studio.open(&home);
     assert!(draw_app(&app).contains("Grupos"));
+    press(&mut app, KeyCode::Char('j'));
     press(&mut app, KeyCode::Enter);
     assert!(draw_app(&app).contains("Produção"));
     press(&mut app, KeyCode::Enter);
-    assert!(draw_app(&app).contains("Sistemas do grupo"));
+    assert!(draw_app(&app).contains("Entram sozinhos neste modo"));
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::Char('q'));
     assert!(!app.quit && draw_app(&app).contains("Produçãoq"));

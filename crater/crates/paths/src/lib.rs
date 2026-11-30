@@ -33,7 +33,11 @@ pub fn confs_dir(home: &Path) -> PathBuf {
 pub fn conf_file(home: &Path, name: &str) -> PathBuf {
     let new = confs_dir(home).join(name);
     let old = config_dir(home).join(name);
-    if !exists(&new) && exists(&old) { old } else { new }
+    if !exists(&new) && exists(&old) {
+        old
+    } else {
+        new
+    }
 }
 
 /// `~/.cache/regolith` (or the legacy folder, see `config_dir`).

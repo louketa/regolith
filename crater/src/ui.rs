@@ -188,7 +188,12 @@ pub fn draw(f: &mut Frame, app: &App) {
         crate::palette_ui::draw(f, p, &app.modo.theme());
     }
     if app.help {
-        draw_help(f, app);
+        // the Início has its own popup: a launcher with every app and tab
+        if matches!(app.tab, Tab::Start) {
+            crate::start_ui::draw_menu(f, &app.modo.theme(), app.start_sel, app.tab_keys());
+        } else {
+            draw_help(f, app);
+        }
     }
 }
 
@@ -242,7 +247,8 @@ fn draw_tab(f: &mut Frame, app: &App) {
         Layout::horizontal([Constraint::Percentage(35), Constraint::Percentage(65)]).areas(body);
     // the bots live in a panel of their own under the systems list (only when there are bots: `App::bots_on`)
     let bots_h = if app.bots_on() { BOTS_PANEL_HEIGHT } else { 0 };
-    let [left, bots] = Layout::vertical([Constraint::Min(6), Constraint::Length(bots_h)]).areas(left);
+    let [left, bots] =
+        Layout::vertical([Constraint::Min(6), Constraint::Length(bots_h)]).areas(left);
     let statuses = app.statuses();
 
     // One selectable header row per project (folds its systems); `visual` is the cursor's list row.
@@ -253,12 +259,16 @@ fn draw_tab(f: &mut Frame, app: &App) {
     for row in &rows {
         match *row {
             Row::Header(i) => {
-                let project = statuses[i].project.as_str();
+                let project = statuses[i].group_name.as_str();
                 let of_project = || {
                     statuses
                         .iter()
                         .enumerate()
-                        .filter(|(j, o)| o.project == project && !app.is_hidden(*j))
+                        .filter(|(j, o)| {
+                            o.group_name == project
+                                && app.group_at(*j) == Some(app.group)
+                                && !app.is_hidden(*j)
+                        })
                         .map(|(_, o)| o)
                 };
                 let running = of_project()
@@ -333,7 +343,7 @@ fn draw_tab(f: &mut Frame, app: &App) {
     if app.on_header {
         let lines = vec![
             Line::styled(
-                project_label(&status.project).to_uppercase(),
+                project_label(&status.group_name).to_uppercase(),
                 th.bold(th.accent),
             ),
             Line::styled(
@@ -352,7 +362,7 @@ fn draw_tab(f: &mut Frame, app: &App) {
         Line::styled(status.description.clone(), th.text()),
         field(
             "projeto",
-            project_label(&status.project).to_string(),
+            project_label(&status.group_name).to_string(),
             Style::default().fg(th.accent2),
             &th,
         ),
@@ -404,7 +414,7 @@ pub(crate) fn spinner() -> &'static str {
     FRAMES[(ms / 80) as usize % FRAMES.len()]
 }
 
-/// `Produção | Local` (the groups of `grupos.toml`) header of the Systems list: the group in view in accent, the other muted.
+/// `Produção | Local` (the groups of `modos.toml`) header of the Systems list: the group in view in accent, the other muted.
 fn group_strip(app: &App, th: &Theme) -> Line<'static> {
     let mut spans = Vec::new();
     for (i, group) in app.groups.list().iter().enumerate() {
@@ -578,31 +588,8 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
                 ("t", "temas"),
             ],
         ),
-        Tab::Start => (
-            "INÍCIO",
-            vec![
-                ("j/k ↑↓", "mover a seleção"),
-                ("⏎", "abrir o item selecionado"),
-                ("s", "Sistemas"),
-                ("w", "Dashboard WTF"),
-                (
-                    "g / d",
-                    "lazygit / lazydocker (do sistema selecionado em Sistemas)",
-                ),
-                ("c / l", "pgcli (banco do sistema selecionado) / lazysql"),
-                ("n", "nvim em ~/repo"),
-                (
-                    "a",
-                    "Claude: escolhe o modo (w claude-work / p claude-personal), na pasta do sistema selecionado",
-                ),
-                (
-                    "b / f / i / z",
-                    "btop / spotatui / atac (na pasta do sistema selecionado) / whatsapp",
-                ),
-                ("t", "temas"),
-                ("q", "sair"),
-            ],
-        ),
+        // drawn by `start_ui::draw_menu`
+        Tab::Start => ("INÍCIO", Vec::new()),
         Tab::Home => (
             "WTF",
             with_pages(
@@ -650,7 +637,7 @@ fn help_sections(app: &App) -> Vec<(&'static str, Vec<(&'static str, &'static st
             "PROSPECÇÃO",
             vec![
                 ("1 2 3", "serviços / perto / Brasil"),
-                ("b", "buscar (f ramo, c cidade)"),
+                ("b", "buscar (f ramo, e estado, c cidade)"),
                 ("espaço *", "marcar um / todos"),
                 ("a x", "aprovar / recusar"),
                 ("g i", "pôr no grupo / disparar ou parar"),

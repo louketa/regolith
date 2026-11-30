@@ -76,11 +76,7 @@ fn sources_come_from_the_wtf_panels() {
     );
     assert_eq!(src.github.len(), 2, "one entry per GitHub panel");
     let all: Vec<&String> = src.github.iter().flat_map(|(_, repos)| repos).collect();
-    assert!(
-        all.iter()
-            .any(|r| r.as_str() == "neovim/neovim"),
-        "{all:?}"
-    );
+    assert!(all.iter().any(|r| r.as_str() == "neovim/neovim"), "{all:?}");
     assert!(Sources::from_config(&Config { pages: vec![] }) == Sources::default());
 }
 

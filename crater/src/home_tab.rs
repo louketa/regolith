@@ -401,14 +401,7 @@ impl HomeTab {
             };
             if let Kind::System { url } = &panel.kind
                 && !st.site_in_flight
-                && due(
-                    st.site_last,
-                    if on_screen {
-                        SITE_EVERY
-                    } else {
-                        SITE_IDLE
-                    },
-                )
+                && due(st.site_last, if on_screen { SITE_EVERY } else { SITE_IDLE })
             {
                 st.site_in_flight = true;
                 st.site_last = Some(now);
@@ -1269,9 +1262,7 @@ pub fn exec_with(
                 },
             )
         }
-        Cmd::Site { id, url } => {
-            Msg::Site(id, home_src::check_url(f, &url, SITE_TIMEOUT))
-        }
+        Cmd::Site { id, url } => Msg::Site(id, home_src::check_url(f, &url, SITE_TIMEOUT)),
         Cmd::Resources { id, prev } => {
             let (sample, mem) = (home_src::read_cpu(), home_src::read_mem());
             let cpu_percent = prev

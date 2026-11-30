@@ -770,7 +770,13 @@ fn system_lines(
     }
     if let Kind::System { url } = &panel.kind {
         // the checked site shows by its host name (`https://example.com/x` -> `example.com`)
-        let host = url.split("://").last().unwrap_or(url).split('/').next().unwrap_or("site");
+        let host = url
+            .split("://")
+            .last()
+            .unwrap_or(url)
+            .split('/')
+            .next()
+            .unwrap_or("site");
         let host = if host.is_empty() { "site" } else { host };
         out.push(match &st.site {
             None => row(host, format!("{} verificando…", spinner()), th.muted()),

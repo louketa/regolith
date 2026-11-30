@@ -10,6 +10,8 @@ pub mod groups;
 pub mod home_cfg;
 pub mod home_src;
 pub mod inspect;
+pub mod locations;
+pub mod products;
 pub mod prospect;
 pub mod settings;
 pub mod ssh_tab;

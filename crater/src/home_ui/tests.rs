@@ -767,11 +767,7 @@ fn github_with_seven_own_prs_shows_the_first_and_follows_the_selection_to_the_se
     let mut t = tab();
     t.apply(Msg::Github(
         GH1,
-        Ok(vec![report(
-            "acme-org/acme-frontend",
-            vec![],
-            own_prs(7),
-        )]),
+        Ok(vec![report("acme-org/acme-frontend", vec![], own_prs(7))]),
     ));
     let (buf, s) = wide(&t);
     assert!(

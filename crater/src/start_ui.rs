@@ -1,4 +1,4 @@
-//! Drawing of the INICIO tab: a block-letter logo with a theme gradient and a launcher menu.
+//! Drawing of the INICIO tab: a block-letter logo with a theme gradient, one help entry and the shortcuts popup.
 //! State is just the selected index (`App::start_sel`); the keys live in `app.rs`.
 
 use crate::app::App;
@@ -9,7 +9,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
 
 /// Menu entries: (icon, name, key). The key is also what `App::start_run` dispatches on.
 /// Icons are Nerd Font glyphs, like the nvim dashboard's.
@@ -33,11 +33,29 @@ pub const ITEMS: [(&str, &str, char); 17] = [
     ("\u{f08b}", "Sair", 'q'),
 ];
 
-/// Same width as the snacks dashboard's key list.
-const MENU_WIDTH: u16 = 60;
-const GAP_ROWS: u16 = 1;
+/// Width of the popup's app column, its tab column and the gap between them.
+const APPS_WIDTH: u16 = 28;
+const TABS_WIDTH: u16 = 24;
+const COLUMN_GAP: u16 = 4;
+/// Blank rows between the logo and the help entry.
+const GAP_ROWS: u16 = 2;
 /// Seconds for the shader bands to travel one full accent -> accent2 -> accent cycle.
 const PERIOD: f32 = 5.0;
+
+/// Tab shortcuts listed in the popup (name, key); the first key column of `tabs` is filled at draw time.
+const TABS: [(&str, &str); 11] = [
+    ("Início", "H"),
+    ("WTF", "W"),
+    ("Sistemas", "S"),
+    ("Mr Smith", "A"),
+    ("GPU", "G"),
+    ("Qwen", "Q"),
+    ("SSH", "R"),
+    ("Daily", "D"),
+    ("Calculadora", "K"),
+    ("Configurações", "O"),
+    ("Buscar", "/"),
+];
 
 /// Pixel bitmap of one character of "regolith" (`#` = filled); `big` is the 7-row font.
 fn glyph(c: char, big: bool) -> Vec<&'static str> {
@@ -122,53 +140,12 @@ fn logo_size(big: bool) -> (u16, u16) {
     (bits[0].len() as u16 + 1, bits.len() as u16 + 1)
 }
 
-/// What fits on screen: which logo, a blank row between menu items (as in the nvim
-/// dashboard) and the footer line. The first combination that fits wins; nothing fitting means plain text.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Look {
-    logo: Option<bool>,
-    gap: bool,
-    footer: bool,
-}
-
-impl Look {
-    const PLAIN: Look = Look {
-        logo: None,
-        gap: false,
-        footer: false,
-    };
-
-    fn menu_rows(self) -> u16 {
-        let n = ITEMS.len() as u16;
-        if self.gap { n * 2 - 1 } else { n }
-    }
-
-    fn height(self) -> u16 {
-        let title = self.logo.map_or(1, |big| logo_size(big).1);
-        let footer = if self.footer { 2 } else { 0 };
-        title + GAP_ROWS + self.menu_rows() + footer
-    }
-}
-
-fn pick_look(area: Rect) -> Look {
-    let mut candidates = Vec::new();
-    // the big logo outranks the blank rows between entries
-    for big in [true, false] {
-        for gap in [true, false] {
-            candidates.push(Look {
-                logo: Some(big),
-                gap,
-                footer: true,
-            });
-        }
-    }
-    candidates
-        .into_iter()
-        .find(|look| {
-            look.logo.is_some_and(|big| area.width >= logo_size(big).0)
-                && look.height() <= area.height
-        })
-        .unwrap_or(Look::PLAIN)
+/// Biggest logo that fits `area` together with the help entry (`Some(true)` = big font).
+fn pick_logo(area: Rect) -> Option<bool> {
+    [true, false].into_iter().find(|&big| {
+        let (w, h) = logo_size(big);
+        area.width >= w && area.height > h + GAP_ROWS
+    })
 }
 
 /// Solid letters plus a thin line outline of the same shape shifted one cell down and right.
@@ -207,8 +184,7 @@ fn window(selected: usize, height: usize) -> std::ops::Range<usize> {
     start..(start + height).min(ITEMS.len())
 }
 
-/// Icon, name and key like a snacks dashboard key: all in the second accent, the key flush right, and no
-/// selection bar: the selected entry gets a block cursor on the first letter of its name.
+/// Icon, name and key (flush right) of an app; the selected one gets a block cursor on its first letter.
 fn menu_line(i: usize, selected: bool, width: u16, th: &Theme) -> Line<'static> {
     let (icon, name, key) = ITEMS[i];
     let base = Style::default().fg(th.accent2);
@@ -235,39 +211,91 @@ fn menu_line(i: usize, selected: bool, width: u16, th: &Theme) -> Line<'static> 
     Line::from(spans)
 }
 
-/// Logo (or plain title when it does not fit), the menu and the footer, centered in `area`; `t` is the
-/// shader time in seconds. Mirrors the nvim (snacks) dashboard: blank row after the logo, a blank row between
-/// menu entries and a pink footer line below the menu.
-pub fn draw_body(f: &mut Frame, area: Rect, th: &Theme, selected: usize, t: f32, footer: &str) {
-    let look = pick_look(area);
-    let title_h = look.logo.map_or(1, |big| logo_size(big).1);
-    let total = look.height().min(area.height);
+fn tab_line(name: &str, key: &str, th: &Theme) -> Line<'static> {
+    let pad = usize::from(TABS_WIDTH).saturating_sub(name.chars().count() + key.chars().count());
+    Line::from(vec![
+        Span::styled(format!("{name}{}", " ".repeat(pad)), th.text()),
+        Span::styled(key.to_string(), th.bold(th.accent)),
+    ])
+}
+
+/// Logo (or plain title when it does not fit) and the single help entry, centered in `area`; `t` is the shader
+/// time in seconds.
+pub fn draw_body(f: &mut Frame, area: Rect, th: &Theme, t: f32) {
+    if area.height == 0 {
+        return;
+    }
+    let logo = pick_logo(area);
+    let title_h = logo.map_or(1, |big| logo_size(big).1);
+    let total = (title_h + GAP_ROWS + 1).min(area.height);
     let top = area.y + (area.height - total) / 2;
-    if let Some(big) = look.logo {
+    if let Some(big) = logo {
         let (w, h) = logo_size(big);
         let rect = Rect::new(area.x + (area.width - w) / 2, top, w, h);
         draw_logo(f.buffer_mut(), rect, th, big, t);
-    } else if area.height > 0 {
+    } else {
         let line = Line::styled("regolith", th.bold(th.accent)).centered();
         f.render_widget(Paragraph::new(line), Rect::new(area.x, top, area.width, 1));
     }
-    let y = top + title_h + GAP_ROWS;
-    let step = if look.gap { 2 } else { 1 };
-    let visible = usize::from((area.y + area.height).saturating_sub(y)).min(ITEMS.len());
-    let width = MENU_WIDTH.min(area.width);
-    let x = area.x + (area.width - width) / 2;
-    for (row, i) in window(selected, visible).enumerate() {
-        let line = menu_line(i, i == selected, width, th);
-        f.render_widget(
-            Paragraph::new(line),
-            Rect::new(x, y + row as u16 * step, width, 1),
-        );
+    let y = top + total - 1;
+    let line = Line::from(vec![
+        Span::styled("\u{f059}  Ajuda  ", Style::default().fg(th.accent2)),
+        Span::styled("?", th.bold(th.accent)),
+    ])
+    .centered();
+    f.render_widget(Paragraph::new(line), Rect::new(area.x, y, area.width, 1));
+}
+
+/// Popup with every shortcut: the apps (selectable) and, when there is room, the tabs beside them.
+pub fn draw_menu(f: &mut Frame, th: &Theme, selected: usize, tab_keys: &str) {
+    let area = f.area();
+    let two = area.width >= APPS_WIDTH + COLUMN_GAP + TABS_WIDTH + 4;
+    let inner_w = if two {
+        APPS_WIDTH + COLUMN_GAP + TABS_WIDTH
+    } else {
+        APPS_WIDTH
+    };
+    let w = (inner_w + 4).min(area.width);
+    // title row, blank row and the list, inside the border
+    let h = (ITEMS.len() as u16 + 4).min(area.height);
+    let rect = Rect::new(
+        area.x + (area.width - w) / 2,
+        area.y + (area.height - h) / 2,
+        w,
+        h,
+    );
+    let block = Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(th.accent))
+        .title(Line::styled(" Ajuda ", th.bold(th.accent)))
+        .title_bottom(Line::styled(" Esc fecha ", th.muted()).right_aligned())
+        .padding(Padding::horizontal(1));
+    let inner = block.inner(rect);
+    f.render_widget(Clear, rect);
+    f.render_widget(block, rect);
+    if inner.height <= 2 {
+        return;
     }
-    if look.footer {
-        let line = Line::styled(footer.to_string(), Style::default().fg(th.accent)).centered();
+    let rows = usize::from(inner.height - 2);
+    let apps_w = APPS_WIDTH.min(inner.width);
+    let mut apps = vec![Line::styled("APPS", th.bold(th.accent2)), Line::raw("")];
+    apps.extend(window(selected, rows).map(|i| menu_line(i, i == selected, apps_w, th)));
+    f.render_widget(
+        Paragraph::new(apps),
+        Rect::new(inner.x, inner.y, apps_w, inner.height),
+    );
+    if two {
+        let mut tabs = vec![Line::styled("ABAS", th.bold(th.accent2)), Line::raw("")];
+        tabs.extend(TABS.iter().map(|(name, key)| tab_line(name, key, th)));
+        tabs.push(tab_line("Trocar de aba", tab_keys, th));
         f.render_widget(
-            Paragraph::new(line),
-            Rect::new(area.x, y + look.menu_rows() + 1, area.width, 1),
+            Paragraph::new(tabs),
+            Rect::new(
+                inner.x + APPS_WIDTH + COLUMN_GAP,
+                inner.y,
+                TABS_WIDTH,
+                inner.height,
+            ),
         );
     }
 }
@@ -339,14 +367,7 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
     ])
     .areas(f.area());
     f.render_widget(Paragraph::new(strip(app, th)), strip_area);
-    let version = format!(
-        "\u{26a1} regolith v{} · {} sistema(s)",
-        env!("CARGO_PKG_VERSION"),
-        (0..app.services.len())
-            .filter(|&i| !app.is_hidden(i))
-            .count()
-    );
-    draw_body(f, body, th, app.start_sel, shader_time(), &version);
+    draw_body(f, body, th, shader_time());
     // a warning (e.g. "pick a system first") takes the bottom row; without one it stays empty
     if let Some(notice) = &app.notice {
         let line = Line::styled(notice.clone(), Style::default().fg(th.warn));
@@ -364,9 +385,7 @@ pub fn draw(f: &mut Frame, app: &App, th: &Theme) {
         return;
     }
     let hints = [
-        ("j/k", "mover"),
-        ("⏎", "abrir"),
-        ("tecla", "atalho do item"),
+        ("tecla", "atalho do app"),
         (app.tab_keys(), "aba"),
         ("?", "ajuda"),
         ("q", "sair"),

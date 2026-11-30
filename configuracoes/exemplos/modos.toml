@@ -1,0 +1,10 @@
+# Cada [[modo]] vira uma sub-aba de Sistemas, nesta ordem.
+# sistemas: "projeto", "projeto/sistema", um padrão ("*-prod") ou "*" (o resto).
+[[modo]]
+nome = "Produção"
+sistemas = ["*-prod"]
+confirmar = true
+
+[[modo]]
+nome = "Local"
+sistemas = ["*"]

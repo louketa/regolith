@@ -489,7 +489,11 @@ fn first_tick_wires_the_new_panels_with_their_config() {
         (user.as_str(), repos.len(), repos[0].as_str()),
         ("octocat", 3, "louketa/regolith")
     );
-    assert!(cmds.iter().any(|c| matches!(c, Cmd::Github { id: GH2, repos, .. } if repos[0] == "neovim/neovim")));
+    assert!(
+        cmds.iter().any(
+            |c| matches!(c, Cmd::Github { id: GH2, repos, .. } if repos[0] == "neovim/neovim")
+        )
+    );
     assert!(cmds.contains(&Cmd::AzDo {
         id: AZ,
         org: "minha-org".into(),

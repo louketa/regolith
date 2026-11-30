@@ -8,7 +8,9 @@ use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
 }
 
 fn text<'a>(args: &'a Value, key: &str) -> &'a str {
@@ -19,9 +21,9 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
     let (kind, id) = (text(args, "kind"), text(args, "id"));
     Some(match cmd {
         "groups" => Ok(groups()),
-        "conf_kinds" => Ok(confedit::schema()),
+        "conf_kinds" => Ok(confedit::schema(&home())),
         "conf_list" => confedit::list(&home(), kind).map(|l| {
-            json!(l.iter().map(|e| json!({"id": e.id, "label": e.label, "sub": e.sub})).collect::<Vec<_>>())
+            json!(l.iter().map(|e| json!({"id": e.id, "label": e.label, "sub": e.sub, "group": e.group, "mode": e.mode})).collect::<Vec<_>>())
         }),
         "conf_get" => confedit::get(&home(), kind, id).map(Value::Object),
         "conf_save" => save(api, kind, id, args),
@@ -42,7 +44,10 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
 
 fn save(api: &Api, kind: &str, id: &str, args: &Value) -> anyhow::Result<Value> {
     let empty = Map::new();
-    let values = args.get("values").and_then(Value::as_object).unwrap_or(&empty);
+    let values = args
+        .get("values")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
     let id = confedit::save(&home(), kind, id, values)?;
     api.reload_services();
     Ok(json!(id))
@@ -76,7 +81,9 @@ fn dyn_list() -> Value {
 }
 
 fn dyn_fetch(args: &Value) -> anyhow::Result<Value> {
-    let out = manifest(text(args, "tab"))?.fetch().map_err(|e| anyhow::anyhow!(e))?;
+    let out = manifest(text(args, "tab"))?
+        .fetch()
+        .map_err(|e| anyhow::anyhow!(e))?;
     Ok(json!({
         "columns": out.columns,
         "text": out.text,
@@ -91,14 +98,19 @@ fn dyn_action(args: &Value) -> anyhow::Result<Value> {
     let Some(action) = m.actions.iter().find(|a| a.key.to_string() == key) else {
         bail!("ação desconhecida");
     };
-    let row = args.get("row").filter(|r| r.is_object()).map(|r| dynamic::Row {
-        raw: text(r, "raw").to_string(),
-        cells: r["cells"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|c| c.as_str().map(String::from))
-            .collect(),
-    });
-    m.run_action(action, row.as_ref()).map(|msg| json!(msg)).map_err(|e| anyhow::anyhow!(e))
+    let row = args
+        .get("row")
+        .filter(|r| r.is_object())
+        .map(|r| dynamic::Row {
+            raw: text(r, "raw").to_string(),
+            cells: r["cells"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c.as_str().map(String::from))
+                .collect(),
+        });
+    m.run_action(action, row.as_ref())
+        .map(|msg| json!(msg))
+        .map_err(|e| anyhow::anyhow!(e))
 }

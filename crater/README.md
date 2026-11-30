@@ -182,7 +182,7 @@ projects/
     └── services.toml
 ```
 
-Cada projeto é uma seção da aba Sistemas (cabeçalho, `P` rodar tudo, `X` parar tudo): para separar ambientes, crie uma pasta por ambiente (`loja`, `loja-prod`). As sub-abas da lista são os grupos de `grupos.toml` (na aba **Criar** ou na pasta [`configuracoes/`](../configuracoes/README.md)); sem o arquivo, projeto terminado em `-prod` vai para **Produção** e o resto para **Local**.
+Cada projeto é uma seção da aba Sistemas (cabeçalho, `P` rodar tudo, `X` parar tudo): para separar ambientes, crie uma pasta por ambiente (`loja`, `loja-prod`). As sub-abas da lista são os grupos de `modos.toml` (na aba **Criar** ou na pasta [`configuracoes/`](../configuracoes/README.md)); sem o arquivo, projeto terminado em `-prod` vai para **Produção** e o resto para **Local**.
 
 Também entram, sem rótulo de projeto, `~/.config/regolith/services.toml` e `tabs/` (ou o que você passar em `--config`/`--tabs`, que desligam a listagem automática). Há exemplos avulsos em `examples/tabs/`.
 

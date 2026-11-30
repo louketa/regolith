@@ -1,0 +1,12 @@
+{
+  "name": "regolith-gui-styles",
+  "private": true,
+  "scripts": {
+    "css": "tailwindcss -i styles/input.css -o ui/css/app.css",
+    "watch": "tailwindcss -i styles/input.css -o ui/css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

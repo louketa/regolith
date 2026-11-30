@@ -13,7 +13,7 @@ elif [ "$(readlink -f "$base/configuracoes")" != "$confs" ]; then
   echo "configuracoes: $base/configuracoes aponta para outro lugar; mantido"
   exit 0
 fi
-for name in settings.toml grupos.toml wtf.toml smith.toml daily.toml ssh.toml services.toml projects tabs; do
+for name in settings.toml grupos.toml modos.toml wtf.toml smith.toml daily.toml ssh.toml services.toml projects tabs; do
   old="$base/$name"
   new="$confs/$name"
   [ -e "$old" ] || continue

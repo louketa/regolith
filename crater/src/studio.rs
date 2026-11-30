@@ -109,10 +109,16 @@ impl Studio {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let Some(t) = &mut self.typing else { return };
         let line_start = |t: &Typing, at: usize| {
-            t.text[..at].iter().rposition(|c| *c == '\n').map_or(0, |i| i + 1)
+            t.text[..at]
+                .iter()
+                .rposition(|c| *c == '\n')
+                .map_or(0, |i| i + 1)
         };
         let line_end = |t: &Typing, at: usize| {
-            t.text[at..].iter().position(|c| *c == '\n').map_or(t.text.len(), |i| at + i)
+            t.text[at..]
+                .iter()
+                .position(|c| *c == '\n')
+                .map_or(t.text.len(), |i| at + i)
         };
         let done = match key.code {
             KeyCode::Esc => {
@@ -191,22 +197,40 @@ impl Studio {
                 let field = kind.fields[self.field];
                 match field.kind {
                     FieldKind::Bool => {
-                        let on = self.values.get(field.key).and_then(Value::as_bool).unwrap_or(false);
+                        let on = self
+                            .values
+                            .get(field.key)
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
                         self.values.insert(field.key.into(), json!(!on));
                         self.dirty = true;
                     }
-                    FieldKind::Choice(options) => {
+                    FieldKind::Choice(_) | FieldKind::Mode | FieldKind::GroupName => {
+                        let options = confedit::options(&self.home, field.kind);
+                        if options.is_empty() {
+                            return false;
+                        }
                         let now = self.text(field.key);
-                        let next = options.iter().position(|o| *o == now).map_or(0, |i| (i + 1) % options.len());
+                        let next = options
+                            .iter()
+                            .position(|o| **o == now)
+                            .map_or(0, |i| (i + 1) % options.len());
                         self.values.insert(field.key.into(), json!(options[next]));
                         self.dirty = true;
                     }
                     _ => {
                         let text: Vec<char> = self.text(field.key).chars().collect();
-                        let multiline = matches!(field.kind, FieldKind::Long | FieldKind::List | FieldKind::Numbers);
+                        let multiline = matches!(
+                            field.kind,
+                            FieldKind::Long | FieldKind::List | FieldKind::Numbers
+                        );
                         // um arquivo abre no começo; um campo, no fim do texto
                         let cursor = if kind.id == "arquivos" { 0 } else { text.len() };
-                        self.typing = Some(Typing { text, cursor, multiline });
+                        self.typing = Some(Typing {
+                            text,
+                            cursor,
+                            multiline,
+                        });
                     }
                 }
             }
@@ -259,7 +283,10 @@ impl Studio {
             KeyCode::Char('n') if kind.create => self.edit(String::new()),
             KeyCode::Char('d') if kind.create && n > 0 => {
                 self.confirm_delete = true;
-                self.status = Some((format!("apagar \"{}\"? y confirma", self.items[self.item].label), false));
+                self.status = Some((
+                    format!("apagar \"{}\"? y confirma", self.items[self.item].label),
+                    false,
+                ));
             }
             KeyCode::Char(c @ ('J' | 'K')) if kind.ordered => {
                 if let Some(id) = current {
@@ -327,6 +354,6 @@ mod tests {
         }
         press(&mut s, KeyCode::Enter);
         assert!(press(&mut s, KeyCode::Char('s')), "{:?}", s.status);
-        assert_eq!(regolith_core::groups::Groups::load(&home).label(2), "Clientes");
+        assert_eq!(regolith_core::products::registered(&home), ["Clientes"]);
     }
 }

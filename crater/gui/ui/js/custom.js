@@ -22,8 +22,8 @@
       let token = 0;
 
       const seg = h('div');
-      const bar = h('div', { class: 'st-actions' });
-      const body = h('div', { class: 'card st-out' });
+      const bar = h('div', { class: 'my-3 flex flex-wrap gap-2' });
+      const body = h('div', { class: 'card overflow-auto p-3.5' });
       const sub = h('p', {}, ' ');
       const root = h('div', {}, h('div', { class: 'page-head rise' }, h('div', {}, h('h1', {}, 'Minhas abas'), sub)), seg, bar, body);
 
@@ -45,11 +45,12 @@
       function draw(out) {
         rows = out.rows;
         if (selected >= rows.length) selected = -1;
-        if (tab.view === 'text') { body.replaceChildren(h('pre', {}, out.text || '(sem saída)')); return; }
+        if (tab.view === 'text') { body.replaceChildren(h('pre', { class: 'select-text whitespace-pre-wrap font-mono text-xs/[1.55]' }, out.text || '(sem saída)')); return; }
         if (!rows.length) { body.replaceChildren(h('div', { class: 'empty' }, 'Nada por aqui')); return; }
-        const line = (r, i) => h('tr', { class: i === selected ? 'on' : '', onclick: () => { selected = i; draw(out); } }, r.cells.map((c) => h('td', {}, c)));
-        body.replaceChildren(h('table', { class: 'st-table' },
-          out.columns.length > 0 && h('thead', {}, h('tr', {}, out.columns.map((c) => h('th', {}, c)))),
+        const CELL = 'border-b border-stroke px-2.5 py-[7px] text-left';
+        const line = (r, i) => h('tr', { class: i === selected ? 'bg-accent2/18' : '', onclick: () => { selected = i; draw(out); } }, r.cells.map((c) => h('td', { class: CELL }, c)));
+        body.replaceChildren(h('table', { class: 'w-full border-collapse' },
+          out.columns.length > 0 && h('thead', {}, h('tr', {}, out.columns.map((c) => h('th', { class: CELL }, c)))),
           h('tbody', {}, rows.map(line))));
       }
 

@@ -242,10 +242,7 @@ fn a_link_to_a_repo_counts_once() {
     let dir = tmp("link");
     std::fs::create_dir_all(dir.join("real/acme-front/.git")).unwrap();
     std::os::unix::fs::symlink(dir.join("real"), dir.join("work")).unwrap();
-    let dirs = [
-        dir.join("work/acme-front"),
-        dir.join("real/acme-front"),
-    ];
+    let dirs = [dir.join("work/acme-front"), dir.join("real/acme-front")];
     let roots = repo_roots(&dirs, &[]);
     assert_eq!(roots.len(), 1, "{roots:?}");
     assert_eq!(
@@ -604,14 +601,8 @@ fn exclude_wins_over_the_prefix_and_no_prefix_keeps_everything_else() {
 #[test]
 fn remote_owner_reads_https_and_ssh_github_urls() {
     for (url, owner) in [
-        (
-            "https://github.com/acme-org/acme-backend.git\n",
-            "acme-org",
-        ),
-        (
-            "https://github.com/acme-org/acme-frontend/",
-            "acme-org",
-        ),
+        ("https://github.com/acme-org/acme-backend.git\n", "acme-org"),
+        ("https://github.com/acme-org/acme-frontend/", "acme-org"),
         ("git@github.com:louketa/regolith.git", "louketa"),
     ] {
         assert_eq!(remote_owner(url).as_deref(), Some(owner), "{url}");

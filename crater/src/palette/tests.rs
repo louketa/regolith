@@ -471,8 +471,7 @@ fn github_leads_to_the_github_panels_not_to_the_generic_dashboard_entry() {
     type_str(&mut p, "github");
     let found = labels(&p);
     assert!(
-        found.contains(&"WTF · home · Meus projetos")
-            && found.contains(&"WTF · home · acme-team"),
+        found.contains(&"WTF · home · Meus projetos") && found.contains(&"WTF · home · acme-team"),
         "{found:?}"
     );
     assert!(!found.contains(&"WTF · dashboard"), "{found:?}");

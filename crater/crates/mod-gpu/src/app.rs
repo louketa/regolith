@@ -539,7 +539,9 @@ impl App {
     /// Removes a section from the screen (an optional feature that is off). If it was open, the first one opens.
     pub fn hide_section(&mut self, t: Tab) {
         self.sections.retain(|s| *s != t);
-        if self.tab == t && let Some(first) = self.sections.first().copied() {
+        if self.tab == t
+            && let Some(first) = self.sections.first().copied()
+        {
             self.set_tab(first);
         }
     }

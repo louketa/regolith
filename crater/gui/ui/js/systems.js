@@ -126,16 +126,16 @@
         const run = list.filter((s) => s.state === 'running').length;
         total.textContent = `${run} no ar · ${list.length} cadastrados`;
         groups.forEach((name, i) => segGroup.label(String(i), `${name} · ${list.filter((s) => s.group === i).length}`));
-        const projects = [...new Set(shown.map((s) => s.project))];
+        const projects = [...new Set(shown.map((s) => s.grupo))];
         const next = h('div');
         if (!shown.length) {
           next.append(h('div', { class: 'empty' }, icon('server', 44), h('h2', {}, 'Nada por aqui'), h('div', {}, 'Nenhum sistema neste grupo. Ajuste em Criar › Grupos.')));
         }
         for (const p of projects) {
-          const mine = shown.filter((s) => s.project === p);
+          const mine = shown.filter((s) => s.grupo === p);
           const grid = mode === 'list' ? h('div', { class: 'sys-list' }, mine.map(row)) : h('div', { class: 'grid g3' }, mine.map(card));
           if (animate || first) R.stagger(grid, 50);
-          next.append(h('div', { class: 'proj' }, h('div', { class: 'proj-head' }, h('h2', {}, p), h('span', { class: 'chip' }, shown.filter((s) => s.project === p).length + ' sistemas')), grid));
+          next.append(h('div', { class: 'proj' }, h('div', { class: 'proj-head' }, h('h2', {}, p), h('span', { class: 'chip' }, mine.length + ' sistemas')), grid));
         }
         // troca sem piscar: só substitui quando algo mudou
         if (animate || first || body.innerHTML !== next.innerHTML) body.replaceChildren(...next.children);

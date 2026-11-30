@@ -26,6 +26,8 @@ pub enum State {
 #[derive(Clone, Debug)]
 pub struct Status {
     pub project: String,
+    /// Grupo em que aparece (ver `Service::group_name`).
+    pub group_name: String,
     pub id: String,
     pub name: String,
     pub description: String,
@@ -42,6 +44,10 @@ pub struct Status {
 #[derive(Deserialize, Default, Debug, PartialEq)]
 #[serde(default)]
 struct Config {
+    /// Grupo (produto) nas telas; sem ele, a pasta do projeto sem o `-prod`.
+    grupo: Option<String>,
+    /// Modo (nome em `grupos.toml`); sem ele, valem os padrões do arquivo.
+    modo: Option<String>,
     name: Option<String>,
     description: String,
     url: String,
@@ -117,10 +123,24 @@ pub fn merge(old: &[Arc<Service>], new: Vec<Arc<Service>>) -> Vec<Arc<Service>> 
         .map(|n| {
             old.iter()
                 .find(|o| o.project == n.project && o.id == n.id)
-                .filter(|o| (o.cfg == n.cfg && o.cwd == n.cwd) || Service::child_alive(&mut o.lock()))
+                .filter(|o| {
+                    (o.cfg == n.cfg && o.cwd == n.cwd) || Service::child_alive(&mut o.lock())
+                })
                 .map_or(n, Arc::clone)
         })
         .collect()
+}
+
+pub fn default_group(project: &str) -> &str {
+    project.strip_suffix("-prod").unwrap_or(project)
+}
+
+/// Junta os sistemas do mesmo grupo, na ordem de `order` (os que faltam vão para o fim, em ordem alfabética).
+pub fn sort_by_group(list: &mut [Arc<Service>], order: &[String]) {
+    let at = |g: &str| order.iter().position(|o| o == g).unwrap_or(order.len());
+    list.sort_by(|a, b| {
+        (at(a.group_name()), a.group_name()).cmp(&(at(b.group_name()), b.group_name()))
+    });
 }
 
 pub fn port_open(port: u16) -> bool {
@@ -220,6 +240,19 @@ impl Service {
 
     pub fn project(&self) -> &str {
         &self.project
+    }
+
+    /// O grupo do sistema (ex.: `acme`, que junta as pastas `acme` e `acme-prod`).
+    pub fn group_name(&self) -> &str {
+        self.cfg
+            .grupo
+            .as_deref()
+            .filter(|g| !g.is_empty())
+            .unwrap_or_else(|| default_group(&self.project))
+    }
+
+    pub fn mode(&self) -> Option<&str> {
+        self.cfg.modo.as_deref()
     }
 
     /// Directory the system's commands run in.
@@ -360,6 +393,7 @@ impl Service {
     ) -> Status {
         Status {
             project: self.project.clone(),
+            group_name: self.group_name().to_string(),
             id: self.id.clone(),
             name: self.cfg.name.clone().unwrap_or_else(|| self.id.clone()),
             description: self.cfg.description.clone(),

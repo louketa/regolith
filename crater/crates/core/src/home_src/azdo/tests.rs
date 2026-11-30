@@ -84,10 +84,7 @@ fn rows_follow_the_script_layout_colors_and_urls() {
         &parse_work_items(ITEMS, &ids).unwrap(),
         &parse_builds(BUILDS).unwrap(),
     );
-    assert_eq!(
-        data.header,
-        "minha-org / portal · 3 itens abertos"
-    );
+    assert_eq!(data.header, "minha-org / portal · 3 itens abertos");
     assert_eq!(data.rows.len(), 5);
     let task = &data.rows[0];
     assert_eq!(

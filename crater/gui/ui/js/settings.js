@@ -96,26 +96,40 @@
         card2.append(h('div', { class: 'set-row' }, h('div', { class: 'set-ico' }, icon('list', 18)), h('div', { class: 'set-main' }, h('b', {}, 'Exibição das listas'), h('span', {}, 'Lista ou Info em todas as telas com coleções')), R.mode.seg(() => {}).el));
         g2.append(card2);
 
-        // um interruptor por projeto e um por sistema; ligado = aparece nas listas
+        // grupo > modo > sistema; ligado = aparece nas listas
         const g3 = h('div', { class: 'set-group rise', style: { animationDelay: '150ms' } }, h('div', { class: 'eyebrow' }, 'Sistemas nas listas (ocultar não apaga nem para nada)'));
-        const card3 = h('div', { class: 'set-card' });
+        const all = shared.systems.filter((x) => x.project);
         const isHidden = (target) => shared.values.ocultos.includes(target);
-        const children = [];
-        const sync = () => children.forEach(({ row: r, project }) => r.classList.toggle('off', isHidden(project)));
-        const visibility = (target) => toggle(() => !isHidden(target), async (v) => { await saveShared('ocultar', { alvo: target, oculto: !v }); sync(); });
-        let last = null;
-        for (const s of shared.systems.filter((x) => x.project)) {
-          if (s.project !== last) {
-            last = s.project;
-            card3.append(row('server', s.project, 'o projeto inteiro', visibility(s.project)));
+        const target = (s) => `${s.project}/${s.id}`;
+        const hidden = (s) => isHidden(s.project) || isHidden(target(s));
+        // mostra ou oculta vários de uma vez; um "projeto inteiro" que atrapalhe é desfeito nos outros sistemas
+        const setSystems = async (list, show) => {
+          for (const s of list) {
+            if (show && isHidden(s.project)) {
+              await saveShared('ocultar', { alvo: s.project, oculto: false });
+              for (const o of all.filter((x) => x.project === s.project && !list.includes(x))) await saveShared('ocultar', { alvo: target(o), oculto: true });
+            }
+            await saveShared('ocultar', { alvo: target(s), oculto: !show });
           }
-          const target = `${s.project}/${s.id}`;
-          const r = row('list', s.name, target, visibility(target));
-          children.push({ row: r, project: s.project });
-          card3.append(r);
-        }
-        sync();
-        g3.append(card3);
+          build();
+        };
+        const cards = [...new Set(all.map((s) => s.grupo))].map((grupo) => {
+          const mine = all.filter((s) => s.grupo === grupo);
+          const card = h('div', { class: 'set-card' });
+          card.append(row('server', grupo, 'o grupo inteiro', toggle(() => mine.some((s) => !hidden(s)), (v) => setSystems(mine, v))));
+          for (const modo of [...new Set(mine.map((s) => s.modo))]) {
+            const here = mine.filter((s) => s.modo === modo);
+            card.append(row('bolt', modo, `tudo de ${grupo} em ${modo}`, toggle(() => here.some((s) => !hidden(s)), (v) => setSystems(here, v))));
+            for (const s of here) {
+              const r = row('list', s.name, s.id, toggle(() => !hidden(s), (v) => setSystems([s], v)));
+              r.classList.toggle('off', hidden(s));
+              r.classList.add('pl-12');
+              card.append(r);
+            }
+          }
+          return card;
+        });
+        g3.append(h('div', { class: 'flex flex-col gap-3' }, cards));
 
         // abas do trilho (e da faixa do TUI): mostrar, ocultar e reordenar
         const g4 = h('div', { class: 'set-group rise', style: { animationDelay: '165ms' } }, h('div', { class: 'eyebrow' }, 'Abas (mostrar, ocultar e reordenar)'));

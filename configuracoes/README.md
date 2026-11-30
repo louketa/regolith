@@ -5,10 +5,13 @@ Não precisa editar à mão: a aba **Criar** (TUI e GUI) cria e altera grupos, s
 
 | Arquivo | O que define |
 |---|---|
-| `grupos.toml` | sub-abas de Sistemas e quem entra em cada uma |
+| `grupos.toml` | grupos (produtos ou clientes) e a ordem deles |
+| `modos.toml` | modos (Local, Produção...): as sub-abas de Sistemas |
 | `projects/<nome>/services.toml` | sistemas que dá para iniciar, parar e observar |
 | `tabs/*.toml` | abas novas: um comando vira lista, tabela ou texto |
+| `qa.conf` | checagens da aba QA (`exemplos/qa.conf` e `exemplos/tabs/qa.toml`) |
 | `ssh.toml` | conexões da aba SSH |
+| `prospeccao.toml` | estado e cidade que vêm escolhidos na Prospecção |
 | `wtf.toml`, `smith.toml`, `daily.toml`, `settings.toml` | painéis e preferências |
 
 `bots*.toml` e arquivos `*.token` têm senha e continuam em `~/.config/regolith`.

@@ -51,6 +51,9 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
         "claude" => Ok(claude_json()),
         "settings" => Ok(settings_json(api)),
         "prospect" => Ok(prospect_json()),
+        "states" => regolith_core::locations::states(&home())
+            .map(|l| json!(l.iter().map(|s| json!({ "uf": s.uf, "name": s.name })).collect::<Vec<_>>())),
+        "cities" => regolith_core::locations::cities(&home(), &s(args, "uf")).map(|l| json!(l)),
         "prospect_do" => prospect_do(args),
         "settings_set" => settings_set(api, args),
         "zebar_set" => zebar_set(args),
@@ -501,7 +504,11 @@ fn daily_generate(api: &Api) -> anyhow::Result<Value> {
         Ok(c) => (c, None),
         Err(e) => (daily_src::Config::default(), Some(e)),
     };
-    let dirs: Vec<PathBuf> = api.systems().iter().map(|s| s.cwd().to_path_buf()).collect();
+    let dirs: Vec<PathBuf> = api
+        .systems()
+        .iter()
+        .map(|s| s.cwd().to_path_buf())
+        .collect();
     let f = CurlFetch {
         secrets: Vec::new(),
     };
@@ -636,6 +643,28 @@ fn renders_json() -> Value {
 }
 
 /// Configurações compartilhadas com o TUI (`~/.config/regolith/settings.toml`).
+/// Os sistemas com grupo e modo, na ordem das telas (grupo, depois modo).
+fn settings_systems(api: &Api) -> Vec<Value> {
+    let modes = regolith_core::groups::Groups::load(&home());
+    let systems = api.systems();
+    let mut list: Vec<(usize, usize, Value)> = Vec::new();
+    let mut groups: Vec<&str> = Vec::new();
+    for s in &systems {
+        if !groups.contains(&s.group_name()) {
+            groups.push(s.group_name());
+        }
+        let group = groups
+            .iter()
+            .position(|g| *g == s.group_name())
+            .unwrap_or(0);
+        let mode = modes.of_mode(s.project(), s.id(), s.mode());
+        let v = json!({ "project": s.project(), "id": s.id(), "name": s.pending_status().name, "grupo": s.group_name(), "modo": modes.label(mode) });
+        list.push((group, mode, v));
+    }
+    list.sort_by_key(|(g, m, _)| (*g, *m));
+    list.into_iter().map(|(_, _, v)| v).collect()
+}
+
 fn settings_json(api: &Api) -> Value {
     let cfg = regolith_core::settings::Settings::load(&regolith_core::settings::path(&home()));
     json!({
@@ -643,7 +672,7 @@ fn settings_json(api: &Api) -> Value {
         "order": cfg.tab_order(),
         "values": { "abas_ocultas": cfg.abas_ocultas, "abas_ordem": cfg.abas_ordem, "animacoes": cfg.animacoes, "inicio": cfg.inicio, "ocultos": cfg.ocultos, "mini": cfg.mini, "nome": cfg.nome, "recursos": cfg.recursos,
             "bots": cfg.has("bots") || regolith_core::bots_tab::Envs::discover().list.iter().any(|e| e.path.exists()) },
-        "systems": api.systems().iter().map(|s| json!({ "project": s.project(), "id": s.id(), "name": s.pending_status().name })).collect::<Vec<_>>(),
+        "systems": settings_systems(api),
         "screens": regolith_core::settings::SCREENS.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>(),
         "file": regolith_core::settings::path(&home()).display().to_string(),
         "zebar": zebar_json(),
@@ -655,8 +684,16 @@ fn prospect_json() -> Value {
     use regolith_core::prospect;
     let mut out = prospect::raw(&home());
     out["log"] = json!(prospect::log_tail(&home(), 60));
-    out["modes"] = json!(prospect::MODES.iter().map(|(k, l)| json!({ "key": k, "label": l })).collect::<Vec<_>>());
+    out["modes"] = json!(
+        prospect::MODES
+            .iter()
+            .map(|(k, l)| json!({ "key": k, "label": l }))
+            .collect::<Vec<_>>()
+    );
     out["ramos"] = json!(prospect::RAMOS);
+    let place = prospect::place(&home());
+    out["estado"] = json!(place.estado);
+    out["cidade"] = json!(place.cidade);
     out
 }
 

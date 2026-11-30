@@ -417,11 +417,7 @@ impl Default for Config {
                 ),
                 titled(
                     panel(
-                        github(&[
-                            "louketa/regolith",
-                            "ratatui/ratatui",
-                            "rust-lang/rust",
-                        ]),
+                        github(&["louketa/regolith", "ratatui/ratatui", "rust-lang/rust"]),
                         1,
                         0,
                         1,

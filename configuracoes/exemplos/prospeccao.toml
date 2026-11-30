@@ -1,0 +1,3 @@
+# Estado (sigla) e cidade que vêm escolhidos na Prospecção. As listas são do IBGE.
+estado = "SP"
+cidade = "São Paulo"

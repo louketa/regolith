@@ -61,6 +61,18 @@
   };
   R.onSettings();
 
+  // as abas visíveis, na ordem do trilho, para o pop-up de ajuda do Início
+  R.tabList = () =>
+    [...rail.querySelectorAll('.rail-item')]
+      .filter((b) => b.style.display !== 'none')
+      .map((b) => {
+        const view = Object.keys(items).find((k) => items[k] === b);
+        const i = ORDER.indexOf(view);
+        const key = view === 'settings' ? 'Ctrl ,' : i < 10 ? `Ctrl ${(i + 1) % 10}` : '';
+        return { view, key, label: R.views[view].label, icon: R.views[view].icon };
+      })
+      .filter((t) => t.view !== 'home');
+
   function movePill() {
     if (!current) return;
     const b = items[current];
@@ -140,14 +152,35 @@
   $('#downRetry').addEventListener('click', manualRetry);
 
   // ---------- boot ----------
+  // a barra anda sozinha até o teto da etapa e cada etapa concluída sobe o teto: nunca fica parada
+  let shown = 4;
+  let ceiling = 30;
+  let waiting = Date.now();
+  const stage = (text, floor, top) => {
+    const label = $('#bootStep');
+    if (label) label.textContent = text;
+    shown = Math.max(shown, floor);
+    ceiling = top;
+    waiting = Date.now();
+  };
+  const ticking = setInterval(() => {
+    const bar = $('#bootBar');
+    if (!bar) return clearInterval(ticking);
+    shown += (ceiling - shown) * 0.03;
+    bar.style.width = shown + '%';
+    // depois de uma atualização o backend recompila antes de responder
+    if (ceiling === 70 && Date.now() - waiting > 5000) $('#bootStep').textContent = `compilando o backend (só depois de atualizar) · ${Math.round((Date.now() - waiting) / 1000)}s`;
+  }, 150);
   const hideSplash = () => {
     const splash = $('#boot');
-    if (!splash) return;
-    splash.classList.add('out');
-    setTimeout(() => splash.remove(), 450);
+    if (!splash || splash.classList.contains('out')) return;
+    const bar = $('#bootBar');
+    if (bar) bar.style.width = '100%';
+    setTimeout(() => splash.classList.add('out'), 250);
+    setTimeout(() => splash.remove(), 750);
   };
-  // nunca prende a janela: some em 12s ou assim que o backend avisar que caiu
-  setTimeout(hideSplash, 12000);
+  // nunca prende a janela: some em 2 min (a recompilação pode passar de 1) ou assim que o backend avisar que caiu
+  setTimeout(hideSplash, 120000);
   R.on('down', hideSplash);
   R.palette.init();
   (async () => {
@@ -161,12 +194,17 @@
     const m = /mode=(list|info)/.exec(query || '');
     if (m) R.mode.set(m[1]);
     R.go(R.views[start] ? start : 'home');
+    stage('ligando o WSL', 20, 70);
     // o WSL pode demorar a subir (principalmente depois do Modo Jogo): tenta algumas vezes antes de reclamar
-    for (let i = 0; i < 6 && !(await connect()); i++) await new Promise((r) => setTimeout(r, 1200));
-    hideSplash();
-    R.loadThemes().catch(() => {});
+    let up = false;
+    for (let i = 0; i < 12 && !(up = await connect()); i++) await new Promise((r) => setTimeout(r, 1200));
     R.host('host');
-    R.rpc('settings').then((d) => R.applySettings(d.values)).catch(() => {});
+    // só abre com o tema e as configurações já aplicados
+    stage('carregando o tema', 75, 90);
+    await R.loadThemes().catch(() => {});
+    stage('montando a tela', 90, 98);
+    await R.rpc('settings').then((d) => R.applySettings(d.values)).catch(() => {});
+    hideSplash();
     R.refreshCustom().catch(() => {});
   })();
 })();

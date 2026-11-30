@@ -14,7 +14,7 @@
     ['enviados', 'Enviados', ['aberto'], 'Nenhuma conversa aberta ainda.'],
     ['recusados', 'Descartados', ['recusado'], 'Nada descartado.'],
   ];
-  const ui = { mode: 'bairro', tab: 'revisar', ramo: 'todos', cidade: 'São Paulo', channel: 'whatsapp', interval: 3, list: '', marked: new Set(), open: new Set() };
+  const ui = { mode: 'bairro', tab: 'revisar', ramo: 'todos', estado: '', estadoNome: '', cidade: null, states: [], cities: [], channel: 'whatsapp', interval: 3, list: '', marked: new Set(), open: new Set() };
 
   R.views.prospect = {
     label: 'Prospecção',
@@ -40,14 +40,46 @@
       const field = (type, value, on, width, placeholder) => h('input', { class: 'pr-input', type, value, min: 1, placeholder, style: { width }, oninput: (e) => on(e.target.value) });
       const redraw = () => { drawSearch(); draw(); };
 
+      // estado e cidade vêm do IBGE; o `prospeccao.toml` só diz o que vem escolhido
+      let loading = false;
+      async function loadPlaces(uf) {
+        if (loading) return;
+        loading = true;
+        try {
+          if (!ui.states.length) ui.states = await R.rpc('states', {}, 15000);
+          ui.estado = uf || ui.estado || data.estado || 'SP';
+          ui.estadoNome = (ui.states.find((s) => s.uf === ui.estado) || {}).name || '';
+          ui.cities = await R.rpc('cities', { uf: ui.estado }, 15000);
+          // '' = estado inteiro
+          if (ui.cidade === null) ui.cidade = ui.estado === data.estado && ui.cities.includes(data.cidade) ? data.cidade : '';
+          loading = false;
+          drawSearch();
+        } catch (e) {
+          loading = false;
+          R.toast(e.message, 'err');
+        }
+      }
+      function placeSelects() {
+        if (!ui.cities.length) { loadPlaces(); return h('span', { class: 'text-xs text-dim' }, 'carregando estados do IBGE…'); }
+        const pick = (value, options, onchange, width) => {
+          const s = h('select', { class: 'pr-input', style: { width }, onchange: (e) => onchange(e.target.value) }, options.map(([v, label]) => h('option', { value: v }, label)));
+          s.value = value;
+          return s;
+        };
+        return [
+          pick(ui.estado, ui.states.map((s) => [s.uf, s.name]), (uf) => { ui.cidade = ''; ui.cities = []; loadPlaces(uf); drawSearch(); }, '190px'),
+          pick(ui.cidade || '', [['', 'Estado inteiro'], ...ui.cities.map((c) => [c, c])], (c) => { ui.cidade = c; }, '220px'),
+        ];
+      }
+
       function drawSearch() {
         const who = h('div', { class: 'pr-who' }, Object.entries(WHO).map(([k, [title, sub]]) =>
           h('button', { class: ui.mode === k ? 'on' : '', onclick: () => { ui.mode = k; ui.tab = 'revisar'; ui.marked.clear(); redraw(); } }, h('b', {}, title), h('span', {}, sub))));
         const options = h('div', { class: 'pr-row' },
           ui.mode !== 'servicos' && data.ramos.map((r) => h('button', { class: 'pr-pill' + (ui.ramo === r ? ' on' : ''), onclick: () => { ui.ramo = r; drawSearch(); } }, RAMO[r] || r)),
-          ui.mode !== 'bairro' && field('text', ui.cidade, (v) => { ui.cidade = v; }, '180px', 'Cidade'),
+          ui.mode !== 'bairro' && placeSelects(),
           h('div', { style: { flex: 1 } }),
-          button('Buscar empresas', () => act(['search', '--mode', ui.mode, '--ramo', ui.ramo, `--cidade=${ui.cidade}`], 'Busca iniciada, os resultados aparecem em "Para revisar"'), 'primary'));
+          button('Buscar empresas', () => act(['search', '--mode', ui.mode, '--ramo', ui.ramo, `--cidade=${ui.cidade || ''}`, `--estado=${ui.estadoNome}`, `--uf=${ui.estado}`], 'Busca iniciada, os resultados aparecem em "Para revisar"'), 'primary'));
         search.replaceChildren(h('div', { class: 'eyebrow' }, '1. Quem você procura?'), who, options);
       }
 

@@ -11,13 +11,13 @@ use crate::session::Session;
 use crate::shell::Shell;
 use crate::ssh_tab::SshTab;
 use crate::themes::Themes;
-use regolith_core::groups::Groups;
 use bot_worker::http::{Curl, CurlFetch};
 use dynamic::{LoadError, Manifest};
 use mod_gpu::{Msg, Popup, Shared, Tab as ModoTab};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use regolith_core::groups::Groups;
 use services::{Service, State, Status};
 use std::collections::HashSet;
 use std::process::{Command, Stdio};
@@ -91,11 +91,11 @@ pub enum Row {
     Service(usize),
 }
 
-/// Sub-tab of the Systems list: index into the groups of `grupos.toml`.
+/// Sub-tab of the Systems list: index into the groups of `modos.toml`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Group(pub usize);
 
-/// The two groups of the default registry (no `grupos.toml`).
+/// The two groups of the default registry (no `modos.toml`).
 #[cfg(test)]
 #[allow(non_upper_case_globals)]
 impl Group {
@@ -231,7 +231,7 @@ pub struct App {
     pub on_header: bool,
     /// Sub-tab of the Systems list in view; the cursor never rests on a system of the other one.
     pub group: Group,
-    /// Sub-tabs of Sistemas (`grupos.toml`).
+    /// Sub-tabs of Sistemas (`modos.toml`).
     pub groups: Groups,
     /// Rereads the registry from disk (set by `main`); the editor calls it after saving.
     pub reloader: Option<Box<dyn Fn() -> anyhow::Result<crate::projects::Loaded>>>,
@@ -307,6 +307,11 @@ impl App {
         wsl: bool,
         home: HomeTab,
     ) -> Self {
+        let mut services = services;
+        services::sort_by_group(
+            &mut services,
+            &regolith_core::products::registered(&home_dir()),
+        );
         // probing ports blocks (300 ms each when nothing answers): the first frame shows placeholders
         // and the first refresh, due right away, fills them in off the UI thread
         let statuses = services.iter().map(|s| s.pending_status()).collect();
@@ -406,7 +411,7 @@ impl App {
     /// The group of system `i`.
     pub fn group_at(&self, i: usize) -> Option<Group> {
         let s = self.services.get(i)?;
-        Some(Group(self.groups.of(s.project(), s.id())))
+        Some(Group(self.groups.of_mode(s.project(), s.id(), s.mode())))
     }
 
     /// Opens on the catch-all group (Local), or on the first one with systems when it is empty.
@@ -434,6 +439,10 @@ impl App {
         if let Some(load) = &self.reloader {
             let loaded = load()?;
             self.services = services::merge(&self.services, loaded.services);
+            services::sort_by_group(
+                &mut self.services,
+                &regolith_core::products::registered(&home),
+            );
             *self.statuses.lock().unwrap_or_else(|e| e.into_inner()) =
                 self.services.iter().map(|s| s.pending_status()).collect();
             // a probe still running holds the old list: its answer goes to the old mutex
@@ -478,9 +487,9 @@ impl App {
         self.tabs = fixed
             .into_iter()
             .map(|(t, _)| t)
-        .chain((0..self.dyn_tabs.len()).map(Tab::Dynamic))
-        .chain((0..self.sessions.len()).map(Tab::Session))
-        .collect();
+            .chain((0..self.dyn_tabs.len()).map(Tab::Dynamic))
+            .chain((0..self.sessions.len()).map(Tab::Session))
+            .collect();
     }
 
     /// Output counter of the embedded program on screen (0 when the current tab is not a session);
@@ -1130,7 +1139,6 @@ impl App {
 
     fn start_key(&mut self, key: KeyEvent) {
         self.notice = None;
-        let n = crate::start_ui::ITEMS.len();
         let ctrl_c =
             key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
         if let Some(sel) = self.claude_menu {
@@ -1139,13 +1147,36 @@ impl App {
         }
         match key.code {
             _ if ctrl_c => self.quit = true,
-            KeyCode::Char('j') | KeyCode::Down => self.start_sel = (self.start_sel + 1) % n,
-            KeyCode::Char('k') | KeyCode::Up => self.start_sel = (self.start_sel + n - 1) % n,
-            KeyCode::Enter => self.start_run(crate::start_ui::ITEMS[self.start_sel].2),
+            KeyCode::Enter => self.help = true,
             KeyCode::Char(c) if crate::start_ui::ITEMS.iter().any(|item| item.2 == c) => {
                 self.start_run(c)
             }
             _ => {}
+        }
+    }
+
+    /// Keys of the Início shortcuts popup: `j`/`k` + `Enter` or the app's key open it, a tab key goes to the tab,
+    /// `Esc`/`q`/`?` close.
+    fn start_menu_key(&mut self, key: KeyEvent, ctrl_c: bool) {
+        let n = crate::start_ui::ITEMS.len();
+        match key.code {
+            _ if ctrl_c => self.quit = true,
+            KeyCode::Char('j') | KeyCode::Down => self.start_sel = (self.start_sel + 1) % n,
+            KeyCode::Char('k') | KeyCode::Up => self.start_sel = (self.start_sel + n - 1) % n,
+            KeyCode::Esc | KeyCode::Char('q' | '?') => self.help = false,
+            KeyCode::Enter => {
+                self.help = false;
+                self.start_run(crate::start_ui::ITEMS[self.start_sel].2);
+            }
+            KeyCode::Char(c) if crate::start_ui::ITEMS.iter().any(|item| item.2 == c) => {
+                self.help = false;
+                self.start_run(c);
+            }
+            // everything else (tab jumps, `/`, tab cycling) works as with the popup closed
+            _ => {
+                self.help = false;
+                self.on_key(key);
+            }
         }
     }
 
@@ -1301,8 +1332,8 @@ impl App {
     fn jump_keys_free(&self, key: char) -> bool {
         match self.tab {
             Tab::Themes | Tab::Session(_) | Tab::Calc | Tab::Settings => false,
-            Tab::Prospect => !self.prospect.editing,
             Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
+            Tab::Prospect => !self.prospect.picking(),
             Tab::Modos => matches!(self.modo.popup, Popup::None),
             Tab::Dynamic(i) => self.dyn_free_key(i, key),
             // the Bots setup card is not a reason to hold the keys back: it ignores every key
@@ -1525,7 +1556,7 @@ impl App {
 
     /// Puts the cursor on system `i` in Sistemas: its sub-tab, its project unfolded.
     fn show_system(&mut self, i: usize) {
-        let Some(project) = self.services.get(i).map(|s| s.project().to_string()) else {
+        let Some(project) = self.services.get(i).map(|s| s.group_name().to_string()) else {
             return;
         };
         self.collapsed.remove(&project);
@@ -1699,7 +1730,10 @@ impl App {
             }
             if last != Some(project) {
                 last = Some(project);
-                out.push((project.to_string(), project.to_string()));
+                let mode = self
+                    .groups
+                    .label(self.groups.of_mode(project, s.id(), s.mode()));
+                out.push((project.to_string(), format!("{} · {mode}", s.group_name())));
             }
             out.push((format!("{project}/{}", s.id()), s.pending_status().name));
         }
@@ -1708,20 +1742,23 @@ impl App {
 
     /// `services[selected]`, unless it is hidden or in the sub-tab that is not on screen (empty group).
     fn selected_in_view(&self) -> Option<&Arc<Service>> {
-        self.services
-            .get(self.selected)
-            .filter(|_| self.group_at(self.selected) == Some(self.group) && !self.is_hidden(self.selected))
+        self.services.get(self.selected).filter(|_| {
+            self.group_at(self.selected) == Some(self.group) && !self.is_hidden(self.selected)
+        })
     }
 
     fn current_project(&self) -> Option<String> {
-        self.selected_in_view().map(|s| s.project().to_string())
+        self.selected_in_view().map(|s| s.group_name().to_string())
     }
 
     pub fn rows(&self) -> Vec<Row> {
         let shown: Vec<usize> = (0..self.services.len())
             .filter(|&i| !self.is_hidden(i) && self.group_at(i) == Some(self.group))
             .collect();
-        let projects: Vec<&str> = shown.iter().map(|&i| self.services[i].project()).collect();
+        let projects: Vec<&str> = shown
+            .iter()
+            .map(|&i| self.services[i].group_name())
+            .collect();
         rows_of(&projects, &self.collapsed)
             .into_iter()
             .map(|r| match r {
@@ -1748,11 +1785,11 @@ impl App {
 
     /// Index in `rows()` of the cursor.
     pub fn cursor_row(&self, rows: &[Row]) -> usize {
-        let project = self.services.get(self.selected).map(|s| s.project());
+        let project = self.services.get(self.selected).map(|s| s.group_name());
         rows.iter()
             .position(|r| match *r {
                 Row::Header(i) => {
-                    self.on_header && self.services.get(i).map(|s| s.project()) == project
+                    self.on_header && self.services.get(i).map(|s| s.group_name()) == project
                 }
                 Row::Service(i) => !self.on_header && i == self.selected,
             })
@@ -1788,7 +1825,11 @@ impl App {
             // the system under the cursor is gone: land on the header
             self.on_header = true;
             self.selected = (0..self.services.len())
-                .find(|&i| self.services[i].project() == project && !self.is_hidden(i))
+                .find(|&i| {
+                    self.services[i].group_name() == project
+                        && self.group_at(i) == Some(self.group)
+                        && !self.is_hidden(i)
+                })
                 .unwrap_or(0);
         }
     }
@@ -1907,6 +1948,10 @@ impl App {
         }
         let ctrl_c =
             key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
+        if self.help && self.tab == Tab::Start {
+            self.start_menu_key(key, ctrl_c);
+            return;
+        }
         if self.help {
             // any key closes the overlay
             self.help = false;
@@ -1917,7 +1962,7 @@ impl App {
             self.help = true;
             return;
         }
-        if self.tab == Tab::Prospect && self.prospect.editing {
+        if self.tab == Tab::Prospect && self.prospect.picking() {
             self.prospect.on_key(key);
             return;
         }
@@ -2071,7 +2116,9 @@ impl App {
                 self.select_group(Group(c as usize - '1' as usize))
             }
             KeyCode::Char('.') => self.select_group(self.next_group(1)),
-            KeyCode::Char(',') => self.select_group(self.next_group(self.groups.len().saturating_sub(1))),
+            KeyCode::Char(',') => {
+                self.select_group(self.next_group(self.groups.len().saturating_sub(1)))
+            }
             KeyCode::Char('s') => self.start_selected(),
             KeyCode::Char('x') => self.stop_selected(),
             // on a project header Enter/Space fold it; on a system they flip it on/off
@@ -2133,7 +2180,12 @@ impl App {
 
     fn project_services(&self, project: &str) -> Vec<Arc<Service>> {
         (0..self.services.len())
-            .filter(|&i| self.services[i].project() == project && !self.is_hidden(i))
+            // só o modo na tela: parar o `acme` local não pode derrubar a produção
+            .filter(|&i| {
+                self.services[i].group_name() == project
+                    && self.group_at(i) == Some(self.group)
+                    && !self.is_hidden(i)
+            })
             .map(|i| Arc::clone(&self.services[i]))
             .collect()
     }
