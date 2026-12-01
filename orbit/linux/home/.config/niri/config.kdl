@@ -374,16 +374,10 @@ binds {
     Mod+Shift+S { screenshot; }
     Mod+Space { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
     Mod+Alt+C { spawn "noctalia" "msg" "panel-toggle" "control-center"; }
-    Mod+Shift+D { spawn "@HOME@/.config/openbox/scripts/rofi-runner"; }
-    Mod+B { spawn "@HOME@/.config/openbox/scripts/rofi-bluetooth"; }
-    Mod+X { spawn "@HOME@/.config/openbox/scripts/rofi-powermenu"; }
-    Mod+Alt+M { spawn "@HOME@/.config/openbox/scripts/rofi-music"; }
-    Mod+Shift+Period { spawn "rofimoji"; }
     Ctrl+Shift+T hotkey-overlay-title="Trocar tema" { spawn "alacritty" "--class" "theme-pick" "-o" "font.size=15" "-e" "@HOME@/.local/bin/theme-pick"; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }
-    Mod+D hotkey-overlay-title="Run an Application: rofi" { spawn "@HOME@/.config/openbox/scripts/rofi-launcher"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
