@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Copia as configs do $HOME para este repositório (home/) e atualiza as listas de pacotes.
 #   backup.sh             grava em orbit/
+# Monta tudo num diretório temporário e só leva para orbit/ no fim, já sem o que é privado: orbit/ é de um repo
+# público e o sync roda em segundo plano; ninguém pode ver (nem commitar) o meio do caminho.
 #   backup.sh --dry-run   (-n) grava só num diretório temporário e mostra o que MUDARIA em orbit/; nada é alterado
 # Depende da plataforma (scripts/platform.sh): o WSL é a fonte da verdade de windows/ (WezTerm + planos de fundo);
 # o Arch nativo nunca apaga nada de windows/ (sobe só os .lua, que são compartilhados) e tem as listas de pacotes à parte.
@@ -18,13 +20,9 @@ done
 SRC="$root/orbit"
 # pasta privada (scripts/private.sh): no modo seco também vai para um temporário
 PRIV_OUT="$PRIVATE"
-if [ "$DRY" = 1 ]; then
-  OUT=$(mktemp -d); PRIV_TMP=$(mktemp -d); trap 'rm -rf "$OUT" "$PRIV_TMP"' EXIT
-  cp -a "$SRC/." "$OUT/"
-  [ -n "$PRIVATE" ] && PRIV_OUT="$PRIV_TMP"
-else
-  OUT="$SRC"
-fi
+OUT=$(mktemp -d); PRIV_TMP=$(mktemp -d); trap 'rm -rf "$OUT" "$PRIV_TMP"' EXIT
+cp -a "$SRC/." "$OUT/"
+if [ "$DRY" = 1 ] && [ -n "$PRIVATE" ]; then PRIV_OUT="$PRIV_TMP"; fi
 cd "$OUT"
 
 # Só o que é de qualquer pessoa. O que é seu (projetos, trabalho, chaves) vai para a pasta privada, pela lista paths.txt dela.
@@ -166,5 +164,21 @@ if [ "$DRY" = 1 ]; then
     echo "${out:-nada}"
   fi
 else
+  # espelha o resultado em orbit/: tira o que deixou de existir e copia o resto (--remove-destination: link vira
+  # arquivo e vice-versa, sem escrever através do link)
+  (cd "$SRC" && find . \( -type f -o -type l \) -print0) | while IFS= read -r -d '' f; do
+    [ -e "$OUT/$f" ] || [ -L "$OUT/$f" ] || rm -f "$SRC/$f"
+  done
+  # só o que mudou é regravado: o resto nem é tocado
+  (cd "$OUT" && find . \( -type f -o -type l \) -print0) | while IFS= read -r -d '' f; do
+    new="$OUT/$f"; old="$SRC/$f"
+    if [ -L "$new" ]; then
+      [ -L "$old" ] && [ "$(readlink "$new")" = "$(readlink "$old")" ] && continue
+    elif [ -f "$old" ] && [ ! -L "$old" ] && cmp -s "$new" "$old" && [ "$(stat -c %a "$new")" = "$(stat -c %a "$old")" ]; then
+      continue
+    fi
+    mkdir -p "$(dirname "$old")" && cp -a --remove-destination "$new" "$old"
+  done
+  find "$SRC/home" "$SRC/linux" -type d -empty -delete 2>/dev/null || true
   echo "Backup atualizado."
 fi
