@@ -142,7 +142,7 @@ end)
 
 -- Fonte
 -- ícones Nerd Font (statusline, prompt) um pouco maiores que o texto
-config.font = wezterm.font_with_fallback { { family = 'Symbols Nerd Font Mono', scale = 1.2 }, 'JetBrains Mono', 'Cascadia Code', 'Consolas' }
+config.font = wezterm.font_with_fallback { 'JetBrains Mono', { family = 'Symbols Nerd Font Mono', scale = 1.2 }, 'Cascadia Code', 'Consolas' }
 config.font_size = F.font_size
 if F.line_height and F.line_height ~= 1.0 then
   config.line_height = F.line_height
