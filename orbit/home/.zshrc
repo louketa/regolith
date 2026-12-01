@@ -234,3 +234,7 @@ alias wtf="$HOME/go/bin/wtf"
 
 # lazysql (TUI de banco), instalado via go install; conexões em ~/.config/lazysql/config.toml
 alias lz='$HOME/go/bin/lazysql'
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/brazlucas/.local/bin:$PATH"
