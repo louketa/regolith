@@ -49,7 +49,6 @@ docker
 docker-buildx
 docker-compose
 dosfstools
-dunst
 e2fsprogs
 easyeffects
 edk2-shell
@@ -210,17 +209,14 @@ pavucontrol
 pcsclite
 php
 php-apache
-picom
 pipewire
 pipewire-alsa
 pipewire-jack
 pipewire-pulse
 pkgconf
-plank
 plymouth
 pnpm
 polkit
-polybar
 postgresql
 powertop
 ppp
@@ -235,7 +231,6 @@ qt6ct
 ranger
 refind
 reflector
-rofimoji
 rp-pppoe
 rsync
 rustup
@@ -257,10 +252,6 @@ systemd-resolvconf
 tcpdump
 terminus-font
 thefuck
-thunar
-thunar-archive-plugin
-thunar-media-tags-plugin
-thunar-volman
 timeshift
 tmux
 tmuxp
@@ -271,7 +262,7 @@ tree-sitter-cli
 ttf-fira-code
 ttf-firacode-nerd
 ttf-jetbrains-mono-nerd
-tumbler
+ttf-nerd-fonts-symbols-mono
 udftools
 udisks2
 ueberzug
@@ -309,8 +300,6 @@ xf86-input-libinput
 xf86-video-fbdev
 xf86-video-intel
 xf86-video-vesa
-xfce4-power-manager
-xfce4-settings
 xfce4-terminal
 xfsprogs
 xl2tpd
@@ -342,7 +331,6 @@ xorg-xdriinfo
 xorg-xev
 xorg-xgamma
 xorg-xhost
-xorg-xinit
 xorg-xinput
 xorg-xkbcomp
 xorg-xkbevd
