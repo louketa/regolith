@@ -2,10 +2,10 @@
 (() => {
   const { h, icon, $ } = R;
   // ordem do trilho; o grupo decide onde entra o respiro entre os itens
-  const ORDER = ['wtf', 'brain', 'smith', 'daily', 'systems', 'gpu', 'bots', 'ssh', 'prospect', 'custom', 'calc', 'studio', 'themes', 'settings'].filter((k) => R.views[k]);
-  const GROUP = { wtf: 1, brain: 1, smith: 1, daily: 1, systems: 2, gpu: 2, bots: 2, ssh: 2, prospect: 3, custom: 3, calc: 3, studio: 4, themes: 4, settings: 5 };
+  const ORDER = ['wtf', 'brain', 'smith', 'daily', 'systems', 'gpu', 'bots', 'ssh', 'avisos', 'prospect', 'custom', 'calc', 'studio', 'themes', 'settings'].filter((k) => R.views[k]);
+  const GROUP = { wtf: 1, brain: 1, smith: 1, daily: 1, systems: 2, gpu: 2, bots: 2, ssh: 2, avisos: 2, prospect: 3, custom: 3, calc: 3, studio: 4, themes: 4, settings: 5 };
   // chaves da tela inicial (settings.toml, as mesmas do TUI) -> rota da GUI. O antigo Início abre a Hoje.
-  const START = { home: 'wtf', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', calc: 'calc' };
+  const START = { home: 'wtf', wtf: 'wtf', smith: 'smith', sistemas: 'systems', gpu: 'gpu', daily: 'daily', ssh: 'ssh', avisos: 'avisos', calc: 'calc' };
   const view = $('#view');
   const rail = $('#rail');
   let current = null;
@@ -64,7 +64,7 @@
     }
   }
   // trilho do jeito escolhido: ordem e abas ocultas do settings.toml; Bots e Prospecção só quando existem
-  const KEY = { wtf: 'wtf', megabrain: 'brain', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', calc: 'calc', temas: 'themes', prospeccao: 'prospect', criar: 'studio' };
+  const KEY = { wtf: 'wtf', megabrain: 'brain', smith: 'smith', sistemas: 'systems', gpu: 'gpu', bots: 'bots', daily: 'daily', ssh: 'ssh', avisos: 'avisos', calc: 'calc', temas: 'themes', prospeccao: 'prospect', criar: 'studio' };
   R.onSettings = () => {
     const s = R.settings;
     const order = (s.abas_ordem || []).map((k) => KEY[k]).filter(Boolean);

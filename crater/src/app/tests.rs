@@ -711,7 +711,11 @@ fn services_of(projects: &[&str]) -> Vec<Arc<Service>> {
 
 fn systems_app(projects: &[&str]) -> App {
     let home = HomeTab::new(crate::home_cfg::Config::two_pages(), None);
-    App::with_home(services_of(projects), Tab::Systems, Vec::new(), false, home)
+    let mut app = App::with_home(services_of(projects), Tab::Systems, Vec::new(), false, home);
+    // independent of the machine: its settings.toml may hide the Bots panel, and it may have no bots config
+    app.settings.abas_ocultas.clear();
+    app.bots_configured = true;
+    app
 }
 
 #[test]

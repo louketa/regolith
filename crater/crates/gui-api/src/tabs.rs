@@ -10,7 +10,7 @@ use mod_gpu::winpath;
 use regolith_core::bots_tab::{self, Cmd as BotCmd, Msg as BotMsg};
 use regolith_core::home_cfg::{self, Kind};
 use regolith_core::home_src::{self, azdo, claude, feed, github, ipinfo, todoist};
-use regolith_core::{calc_src, daily_src, ssh_tab};
+use regolith_core::{calc_src, daily_src, ssh_tab, toasts};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
@@ -64,6 +64,10 @@ pub fn dispatch(api: &Api, cmd: &str, args: &Value) -> Option<anyhow::Result<Val
             Ok(Value::Null)
         }
         "ssh_list" => Ok(ssh_list()),
+        "toasts" => Ok(toasts_json(None)),
+        "toasts_set" => toasts_set(args),
+        "toasts_reshow" => toasts_reshow(args),
+        "toasts_clear" => toasts::clear_history(&toasts::history_path(&home())).map(|_| toasts_json(None)),
         "ssh_connect" => ssh_connect(&s(args, "id")),
         "daily_status" => Ok(daily_status(api)),
         "daily_generate" => daily_generate(api),
@@ -441,6 +445,64 @@ fn calc(api: &Api, args: &Value) -> anyhow::Result<Value> {
             }))
         }
     }
+}
+
+// ---------- Avisos (toasts dos agentes) ----------
+
+fn toasts_json(notice: Option<String>) -> Value {
+    let home = home();
+    let (cfg, err) = toasts::Config::load(&home);
+    let now = toasts::now();
+    let fields: Vec<Value> = toasts::FIELDS
+        .iter()
+        .map(|f| {
+            json!({
+                "key": f.key, "label": f.label, "value": cfg.show(f.key),
+                "on": cfg.flag(f.key), "number": cfg.number(f.key),
+                "range": f.range.map(|(lo, hi, step)| json!([lo, hi, step])),
+            })
+        })
+        .collect();
+    let live: Vec<Value> = toasts::live(&toasts::runtime_dir())
+        .iter()
+        .map(|l| {
+            let (done, total) = l.progress();
+            json!({
+                "session": l.session, "project": l.project, "state": l.state(), "running": l.running,
+                "percent": l.percent(), "done": done, "total": total,
+                "current": if l.current.is_empty() { &l.activity } else { &l.current },
+                "elapsed": toasts::fmt_dur(l.elapsed(now)),
+            })
+        })
+        .collect();
+    let history: Vec<Value> = toasts::history(&toasts::history_path(&home))
+        .iter()
+        .map(|h| json!({ "ts": h.ts, "clock": toasts::clock(h.ts), "kind": h.kind, "title": h.title, "body": h.body }))
+        .collect();
+    json!({ "active": cfg.ativo, "fields": fields, "live": live, "history": history, "error": err, "notice": notice })
+}
+
+/// `{key, dir}` alterna/anda um passo; `{key, value}` grava o número (limitado à faixa do campo).
+fn toasts_set(args: &Value) -> anyhow::Result<Value> {
+    let home = home();
+    let key = s(args, "key");
+    anyhow::ensure!(toasts::FIELDS.iter().any(|f| f.key == key), "campo desconhecido");
+    let (mut cfg, _) = toasts::Config::load(&home);
+    match args.get("value").and_then(Value::as_i64) {
+        Some(v) => cfg.set_number(&key, v),
+        None => cfg.step(&key, args.get("dir").and_then(Value::as_i64).unwrap_or(1)),
+    }
+    cfg.save(&home)?;
+    Ok(toasts_json(None))
+}
+
+/// Reabre um aviso do histórico (achado pelo `ts`; o texto nunca vem da página).
+fn toasts_reshow(args: &Value) -> anyhow::Result<Value> {
+    let ts = args.get("ts").and_then(Value::as_f64).context("falta o 'ts'")?;
+    let hist = toasts::history(&toasts::history_path(&home()));
+    let sent = hist.iter().find(|h| h.ts == ts).context("aviso não está mais no histórico")?;
+    toasts::reshow(&home(), sent)?;
+    Ok(Value::Null)
 }
 
 // ---------- SSH ----------

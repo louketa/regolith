@@ -10,6 +10,7 @@ use crate::palette_src;
 use crate::session::Session;
 use crate::shell::Shell;
 use crate::ssh_tab::SshTab;
+use crate::toasts_tab::ToastsTab;
 use crate::themes::Themes;
 use bot_worker::http::{Curl, CurlFetch};
 use dynamic::{LoadError, Manifest};
@@ -48,6 +49,8 @@ pub enum Tab {
     Smith,
     /// Connections of `ssh.toml`; Enter opens one in an embedded session.
     Ssh,
+    /// Avisos (toasts) dos agentes do Claude: progresso ao vivo, histórico e config.
+    Toasts,
     /// Leads, aprovação e disparo (recurso `prospeccao`).
     Prospect,
     /// The daily: commits and work items since the last workday, written up by `claude -p`.
@@ -173,6 +176,7 @@ pub struct App {
     pub themes: Themes,
     pub bots: BotsTab,
     pub ssh: SshTab,
+    pub toasts: ToastsTab,
     pub prospect: crate::prospect_ui::ProspectTab,
     pub brain_tab: crate::brain_ui::BrainTab,
     pub daily: DailyTab,
@@ -349,6 +353,7 @@ impl App {
             themes: Themes::new(),
             bots,
             ssh: SshTab::default(),
+            toasts: ToastsTab::new(home_dir()),
             prospect: Default::default(),
             brain_tab: Default::default(),
             daily: DailyTab::default(),
@@ -482,6 +487,7 @@ impl App {
             (Tab::Smith, "smith"),
             (Tab::Modos, "gpu"),
             (Tab::Ssh, "ssh"),
+            (Tab::Toasts, "avisos"),
         ];
         if self.settings.has(regolith_core::prospect::FEATURE) {
             fixed.push((Tab::Prospect, "prospeccao"));
@@ -556,6 +562,7 @@ impl App {
             Tab::Themes => "TEMAS".into(),
             Tab::Smith => "MR SMITH".into(),
             Tab::Ssh => "SSH".into(),
+            Tab::Toasts => "AVISOS".into(),
             Tab::Prospect => "PROSPECÇÃO".into(),
             Tab::Daily => "DAILY".into(),
             Tab::Calc => "CALC".into(),
@@ -593,6 +600,9 @@ impl App {
         }
         if tab == Tab::Prospect {
             self.prospect.reload(home_dir());
+        }
+        if tab == Tab::Toasts {
+            self.toasts.reload();
         }
         self.dyn_tabs.iter_mut().for_each(|t| t.confirm = None);
         self.bots.confirm = None;
@@ -838,6 +848,9 @@ impl App {
         self.calc.tick(Instant::now());
         if self.tab == Tab::Brain {
             self.brain_tab.tick();
+        }
+        if self.tab == Tab::Toasts {
+            self.toasts.tick();
         }
         while let Ok(msg) = self.modo_rx.try_recv() {
             self.modo.on_msg(msg);
@@ -1351,7 +1364,7 @@ impl App {
     /// `s` jumps to Systems from the tabs where it has no other job (a dynamic tab's own `s` action wins).
     fn s_goes_to_systems(&self) -> bool {
         match self.tab {
-            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
+            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Toasts | Tab::Daily | Tab::Studio => true,
             Tab::Dynamic(i) => self.dyn_free_key(i, 's'),
             // no Mega Brain `s` só confirma quando há algo esperando
             Tab::Brain => !self.brain_tab.waiting_yes(),
@@ -1380,7 +1393,7 @@ impl App {
     fn jump_keys_free(&self, key: char) -> bool {
         match self.tab {
             Tab::Themes | Tab::Session(_) | Tab::Calc | Tab::Settings => false,
-            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Daily | Tab::Studio => true,
+            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Toasts | Tab::Daily | Tab::Studio => true,
             Tab::Brain => true,
             Tab::Prospect => !self.prospect.picking(),
             Tab::Modos => matches!(self.modo.popup, Popup::None),
@@ -1398,6 +1411,7 @@ impl App {
             'S' => self.set_tab(Tab::Systems),
             'A' => self.set_tab(Tab::Smith),
             'R' => self.set_tab(Tab::Ssh),
+            'N' => self.set_tab(Tab::Toasts),
             'D' => self.set_tab(Tab::Daily),
             'K' => self.set_tab(Tab::Calc),
             'O' => self.open_settings(),
@@ -2022,7 +2036,7 @@ impl App {
             self.set_tab(Tab::Start);
             return;
         }
-        if let KeyCode::Char(c @ ('M' | 'W' | 'S' | 'A' | 'G' | 'Q' | 'R' | 'D' | 'K' | 'O')) =
+        if let KeyCode::Char(c @ ('M' | 'W' | 'S' | 'A' | 'G' | 'Q' | 'R' | 'N' | 'D' | 'K' | 'O')) =
             key.code
             && self.jump_keys_free(c)
         {
@@ -2076,6 +2090,14 @@ impl App {
         }
         if self.tab == Tab::Ssh {
             self.ssh_key(key);
+            return;
+        }
+        if self.tab == Tab::Toasts {
+            if key.code == KeyCode::Char('q') || ctrl_c {
+                self.quit = true;
+            } else {
+                self.toasts.on_key(key);
+            }
             return;
         }
         if self.tab == Tab::Brain {

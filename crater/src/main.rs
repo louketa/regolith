@@ -24,6 +24,8 @@ mod shell;
 mod shell_ui;
 mod slide;
 mod ssh_ui;
+mod toasts_tab;
+mod toasts_ui;
 mod start_ui;
 mod studio;
 mod studio_ui;
@@ -73,6 +75,7 @@ fn start_screen(key: &str) -> (Tab, Option<mod_gpu::Tab>) {
         "gpu" => (Tab::Modos, Some(mod_gpu::Tab::Gpu)),
         "daily" => (Tab::Daily, None),
         "ssh" => (Tab::Ssh, None),
+        "avisos" => (Tab::Toasts, None),
         "prospeccao" => (Tab::Prospect, None),
         "megabrain" => (Tab::Brain, None),
         "calc" => (Tab::Calc, None),
@@ -103,6 +106,7 @@ fn main() -> anyhow::Result<()> {
             "sistemas" => (tab, tab_given) = (Tab::Systems, true),
             "agentes" | "agents" | "smith" => (tab, tab_given) = (Tab::Smith, true),
             "ssh" => (tab, tab_given) = (Tab::Ssh, true),
+            "avisos" | "toasts" => (tab, tab_given) = (Tab::Toasts, true),
             "prospeccao" => (tab, tab_given) = (Tab::Prospect, true),
             "megabrain" => (tab, tab_given) = (Tab::Brain, true),
             "daily" => (tab, tab_given) = (Tab::Daily, true),

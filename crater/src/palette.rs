@@ -219,6 +219,13 @@ pub fn entries(c: &Catalog) -> Vec<Entry> {
             Jump('R'),
         ),
         entry(
+            "Avisos",
+            "Ir para",
+            "N",
+            "avisos toasts notificacoes claude agentes progresso",
+            Jump('N'),
+        ),
+        entry(
             "Temas",
             "Ir para",
             "t",

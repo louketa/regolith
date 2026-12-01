@@ -123,6 +123,8 @@ fn modos_outside_wsl_keeps_tab_switching_and_quit_and_ignores_gpu_keys() {
     press(&mut app, KeyCode::Char(']'));
     assert!(app.tab == Tab::Ssh, "] goes to the next tab (SSH)");
     press(&mut app, KeyCode::Char(']'));
+    assert!(app.tab == Tab::Toasts, "then AVISOS");
+    press(&mut app, KeyCode::Char(']'));
     assert!(app.tab == Tab::Studio, "CRIAR is the last one");
     press(&mut app, KeyCode::Char(']'));
     assert!(
@@ -131,6 +133,7 @@ fn modos_outside_wsl_keeps_tab_switching_and_quit_and_ignores_gpu_keys() {
     );
     press(&mut app, KeyCode::Char('['));
     assert!(app.tab == Tab::Studio);
+    press(&mut app, KeyCode::Char('['));
     press(&mut app, KeyCode::Char('['));
     press(&mut app, KeyCode::Char('['));
     assert!(app.tab == Tab::Modos);
@@ -183,7 +186,9 @@ fn wsl_tab_keys_accept_p_and_c_cedilla_besides_brackets() {
     assert!(app.tab == Tab::Ssh, "ç goes to the next tab");
     press(&mut app, KeyCode::Char('ç'));
     press(&mut app, KeyCode::Char('ç'));
+    press(&mut app, KeyCode::Char('ç'));
     assert!(app.tab == Tab::Home, "and wraps to WTF after the last one");
+    press(&mut app, KeyCode::Char('p'));
     press(&mut app, KeyCode::Char('p'));
     press(&mut app, KeyCode::Char('p'));
     assert!(app.tab == Tab::Ssh, "p goes back");

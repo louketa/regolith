@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// Telas que podem abrir primeiro: `(chave, rótulo)`. A chave é a mesma que o `hub` aceita na linha de comando
 /// (`home` = a tela de Início); a GUI traduz cada uma para a sua rota.
-pub const SCREENS: [(&str, &str); 8] = [
+pub const SCREENS: [(&str, &str); 9] = [
     ("home", "Início"),
     ("wtf", "WTF"),
     ("smith", "Mr Smith"),
@@ -18,11 +18,12 @@ pub const SCREENS: [(&str, &str); 8] = [
     ("gpu", "Modo GPU"),
     ("daily", "Daily"),
     ("ssh", "SSH"),
+    ("avisos", "Avisos"),
     ("calc", "Calc"),
 ];
 
 /// Abas que podem ser escondidas e reordenadas: `(chave, rótulo)`. Config fica sempre.
-pub const TABS: [(&str, &str); 13] = [
+pub const TABS: [(&str, &str); 14] = [
     ("home", "Início"),
     ("wtf", "WTF"),
     ("megabrain", "Mega Brain"),
@@ -32,6 +33,7 @@ pub const TABS: [(&str, &str); 13] = [
     ("bots", "Bots"),
     ("daily", "Daily"),
     ("ssh", "SSH"),
+    ("avisos", "Avisos"),
     ("calc", "Calc"),
     ("temas", "Temas"),
     ("prospeccao", "Prospecção"),
