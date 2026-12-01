@@ -133,6 +133,14 @@ if [ -n "$PRIV_OUT" ]; then
     [ -d "$AGY/scripts" ] && cp -a "$AGY/scripts" "$G/scripts"
     python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps({k:d[k] for k in ("statusLine","colorScheme") if k in d},indent=2,ensure_ascii=False))' "$AGY/settings.json" > "$G/settings.json"
   fi
+  # agent (Cursor CLI): só a statusline (script + chave statusLine do cli-config.json)
+  CUR="$PRIV_OUT/cursor"
+  rm -rf "$CUR"
+  if [ -f "$HOME/.cursor/cli-config.json" ] && [ -f "$HOME/.cursor/scripts/statusline-cursor.sh" ]; then
+    mkdir -p "$CUR/scripts"
+    cp -a "$HOME/.cursor/scripts/statusline-cursor.sh" "$CUR/scripts/"
+    python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps({k:d[k] for k in ("statusLine",) if k in d},indent=2,ensure_ascii=False))' "$HOME/.cursor/cli-config.json" > "$CUR/settings.json"
+  fi
 fi
 
 # exporta cada tema do nvim como pacote independente (themes/<nome>.nvim) — nunca perde o tema

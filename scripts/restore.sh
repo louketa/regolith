@@ -160,6 +160,20 @@ json.dump(old,open(p,"w"),indent=2,ensure_ascii=False)' "$AGY/settings.json" "$G
   echo "agy: statusline em ~/.gemini/antigravity-cli (precisa do ~/.claude/scripts/statusline-dev.sh)"
 fi
 
+# agent (Cursor CLI): scripts da statusline + merge de statusLine no cli-config.json (o resto é da máquina)
+CU="${PRIVATE:+$PRIVATE/cursor}"
+if [ -n "$CU" ] && [ -f "$CU/settings.json" ]; then
+  mkdir -p "$HOME/.cursor"
+  [ -d "$CU/scripts" ] && cp -a "$CU/scripts" "$HOME/.cursor/"
+  python3 -I -c 'import json,sys
+p=sys.argv[1]; new=json.load(open(sys.argv[2]))
+try: old=json.load(open(p))
+except (OSError,ValueError): old={}
+old.update(new)
+json.dump(old,open(p,"w"),indent=2,ensure_ascii=False)' "$HOME/.cursor/cli-config.json" "$CU/settings.json"
+  echo "agent: statusline em ~/.cursor (precisa do ~/.claude/scripts/statusline-dev.sh)"
+fi
+
 # atalhos do Claude Code: o arquivo é deste repo, os dois perfis só apontam para ele
 for d in "$HOME/.claude" "$HOME/.claude-personal"; do
   mkdir -p "$d"
