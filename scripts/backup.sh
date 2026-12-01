@@ -123,6 +123,16 @@ if [ -n "$PRIV_OUT" ]; then
     [ -f "$HOME/.claude/settings.local.json" ] && cp -a "$HOME/.claude/settings.local.json" "$C/"
     for d in scripts agents themes; do [ -d "$HOME/.claude/$d" ] && cp -a "$HOME/.claude/$d" "$C/$d"; done
   fi
+  # agy (antigravity-cli): só o que é nosso (scripts da statusline + chaves statusLine/colorScheme do settings.json).
+  # model, trustedWorkspaces, credenciais e histórico ficam na máquina.
+  G="$PRIV_OUT/gemini"
+  rm -rf "$G"
+  AGY="$HOME/.gemini/antigravity-cli"
+  if [ -f "$AGY/settings.json" ]; then
+    mkdir -p "$G"
+    [ -d "$AGY/scripts" ] && cp -a "$AGY/scripts" "$G/scripts"
+    python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps({k:d[k] for k in ("statusLine","colorScheme") if k in d},indent=2,ensure_ascii=False))' "$AGY/settings.json" > "$G/settings.json"
+  fi
 fi
 
 # exporta cada tema do nvim como pacote independente (themes/<nome>.nvim) — nunca perde o tema

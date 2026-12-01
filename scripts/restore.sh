@@ -143,6 +143,23 @@ print(json.dumps(new,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json
   echo "claude: configs em ~/.claude (empresa) e ~/.claude-personal (pessoal); faça /login em cada perfil"
 fi
 
+# agy (antigravity-cli): scripts da statusline + merge de statusLine/colorScheme no settings.json (o resto, como model e trustedWorkspaces, é da máquina)
+GM="${PRIVATE:+$PRIVATE/gemini}"
+if [ -n "$GM" ] && [ -f "$GM/settings.json" ]; then
+  AGY="$HOME/.gemini/antigravity-cli"
+  mkdir -p "$AGY"
+  [ -d "$GM/scripts" ] && cp -a "$GM/scripts" "$AGY/"
+  [ -f "$AGY/settings.json" ] && cp -a "$AGY/settings.json" "$AGY/settings.json.bak-$stamp"
+  python3 -I -c 'import json,os,sys
+p=sys.argv[1]; new=json.load(open(sys.argv[2]))
+try: old=json.load(open(p))
+except (OSError,ValueError): old={}
+old.update(new)
+old.pop("colorScheme",None) if "colorScheme" not in new else None
+json.dump(old,open(p,"w"),indent=2,ensure_ascii=False)' "$AGY/settings.json" "$GM/settings.json"
+  echo "agy: statusline em ~/.gemini/antigravity-cli (precisa do ~/.claude/scripts/statusline-dev.sh)"
+fi
+
 # atalhos do Claude Code: o arquivo é deste repo, os dois perfis só apontam para ele
 for d in "$HOME/.claude" "$HOME/.claude-personal"; do
   mkdir -p "$d"
