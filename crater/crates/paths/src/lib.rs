@@ -28,9 +28,27 @@ pub fn confs_dir(home: &Path) -> PathBuf {
     if confs.is_dir() { confs } else { base }
 }
 
-/// One configuration file or folder: from `confs_dir`; a file still only in `config_dir` is used
-/// where it is; a missing one is created in `confs_dir`.
+/// Files that belong to one machine (hidden systems and tabs, mini panel, resources): with the machine
+/// layer present they live there and are never shared.
+pub const MACHINE_FILES: [&str; 1] = ["settings.toml"];
+
+/// The machine's own layer of the config repo: the link `~/.config/regolith/maquina`, pointing at
+/// `regolith-config/maquinas/<host>` (made by `scripts/config-repo.sh`).
+pub fn machine_dir(home: &Path) -> PathBuf {
+    config_dir(home).join("maquina")
+}
+
+/// One configuration file or folder. With the machine layer, a file found there (or one of
+/// `MACHINE_FILES`) comes from it. Otherwise from `confs_dir`; a file still only in `config_dir` is
+/// used where it is; a missing one is created in `confs_dir`.
 pub fn conf_file(home: &Path, name: &str) -> PathBuf {
+    let machine = machine_dir(home);
+    if machine.is_dir() {
+        let own = machine.join(name);
+        if exists(&own) || MACHINE_FILES.contains(&name) {
+            return own;
+        }
+    }
     let new = confs_dir(home).join(name);
     let old = config_dir(home).join(name);
     if !exists(&new) && exists(&old) {

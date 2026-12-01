@@ -4,6 +4,8 @@
 #   hub-sync push     backup do $HOME -> orbit/, commit só de orbit/ e push (avisa do resto sem commitar)
 #   hub-sync build    só compila e instala hub e theme (sem git)
 #   hub-sync status   à frente/atrás do remoto e arquivos modificados por área
+# As configurações (regolith-config, scripts/config-repo.sh) entram no pull, no push e no auto sem perguntar: o regolith
+# grava direto nelas.
 #   hub-sync auto     o que o terminal roda sozinho ao abrir (.zshrc, em segundo plano): push -y + pull, no máximo a
 #                     cada 10 min; log em ~/.local/state/regolith/sync.log e um aviso de uma linha no próximo prompt
 # Opções: -y (push sem perguntar), --allow-delete (push aceitando remoções em orbit/), -f (refaz tudo, mesmo sem mudança).
@@ -16,6 +18,7 @@ hub="$root/crater"
 dot="$root/orbit"
 . "$root/scripts/platform.sh"
 . "$root/scripts/private.sh"
+. "$root/scripts/config-path.sh"
 
 mode=pull; yes=0; allow_delete=0; force=0
 for a in "$@"; do
@@ -36,6 +39,21 @@ has_upstream() { g rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; }
 pg() { git -C "$PRIVATE" "$@"; }
 private_git() { [ -n "$PRIVATE" ] && [ -d "$PRIVATE/.git" ]; }
 private_upstream() { pg rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; }
+# repositório de configurações (scripts/config-repo.sh): o regolith grava direto nele, então tudo que mudou é para subir
+cg() { git -C "$CONFIG_REPO" "$@"; }
+config_git() { [ -d "$CONFIG_REPO/.git" ]; }
+sync_config() {
+  config_git || return 0
+  cg add -A
+  cg diff --cached --quiet || cg commit -q -m "chore: sincroniza $(uname -n)"
+  if ! cg rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+    # primeiro envio de um repositório novo
+    [ -n "$(cg rev-parse --verify -q HEAD)" ] && cg push -q -u origin HEAD && echo "config: push ok"
+    return 0
+  fi
+  cg pull --rebase --autostash --quiet || { warn "config: conflito com o remoto; resolva com git em $CONFIG_REPO"; return 1; }
+  if [ -n "$(cg log '@{u}..HEAD' --oneline)" ]; then cg push --quiet && echo "config: push ok"; else echo "config: em dia"; fi
+}
 
 build_install() {
   say "build (hub + theme + regolith-api)"
@@ -84,6 +102,12 @@ do_pull() {
     pbefore=$(pg rev-parse HEAD)
     pg pull --ff-only --autostash --quiet || { warn "a pasta privada não deu fast-forward; resolva com git em $PRIVATE"; exit 1; }
     [ "$pbefore" != "$(pg rev-parse HEAD)" ] && dot_changed=1 && echo "atualizado: $(pg log --oneline -1)"
+  fi
+
+  if config_git; then
+    say "configurações: git pull"
+    cg pull --rebase --autostash --quiet || { warn "as configurações não deram pull; resolva com git em $CONFIG_REPO"; exit 1; }
+    echo "config: $(cg log --oneline -1 2>/dev/null || echo vazio)"
   fi
 
   if [ "$hub_changed" = 1 ] || [ "$force" = 1 ]; then
@@ -149,6 +173,8 @@ do_push() {
     warn "pasta privada não encontrada (REGOLITH_PRIVATE ou regolith-private na Área de Trabalho): o que é seu não foi salvo"
   fi
 
+  if config_git; then say "configurações ($CONFIG_REPO)"; sync_config; fi
+
   local other
   other=$(g status --porcelain -- . ':!orbit' | wc -l)
   [ "$other" -gt 0 ] && warn "$other arquivo(s) fora de orbit/ com mudança (ex.: crater/): não commito por você"
@@ -188,10 +214,16 @@ do_auto() {
     # o que veio das outras máquinas (antes de mandar o desta): é só isso que precisa ser aplicado aqui
     if has_upstream && g fetch --quiet; then incoming=$(g diff --name-only 'HEAD...@{u}'); fi
     if private_git && private_upstream && pg fetch --quiet; then inq=$(pg rev-list --count 'HEAD..@{u}'); fi
+    local inc=0
+    if config_git && cg rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 && cg fetch --quiet; then inc=$(cg rev-list --count 'HEAD..@{u}'); fi
     # outro git mexendo no repo (editor, outra sessão): espera até 30 s antes de desistir
     local tries=0 lock
-    for lock in "$root/.git/index.lock" ${PRIVATE:+"$PRIVATE/.git/index.lock"}; do
+    for lock in "$root/.git/index.lock" ${PRIVATE:+"$PRIVATE/.git/index.lock"} "$CONFIG_REPO/.git/index.lock"; do
       while [ -e "$lock" ] && [ "$tries" -lt 30 ]; do sleep 1; tries=$((tries + 1)); done
+      # lock órfão (git morto no meio): mais de 1 min e nenhum git rodando
+      if [ -e "$lock" ] && [ $(( $(date +%s) - $(stat -c %Y "$lock") )) -gt 60 ] && ! pgrep -x git >/dev/null; then
+        echo "lock órfão removido: $lock"; rm -f "$lock"
+      fi
       [ -e "$lock" ] && { fail "git ocupado ($lock)"; return 1; }
     done
     # o do_push depende do `set -e`, que some dentro de `if`/`$( )`: roda solto, com a saída num arquivo
@@ -219,6 +251,7 @@ do_auto() {
     local got=() short=() msg
     [ -n "$incoming" ] && got+=("$(grep -c . <<<"$incoming") arquivo(s) no público") && short+=("recebeu público")
     [ "$inq" != 0 ] && got+=("$inq commit(s) no privado") && short+=("recebeu privado")
+    [ "$inc" != 0 ] && got+=("$inc commit(s) nas configurações") && short+=("recebeu config")
     grep -q 'push ok' <<<"$out" && got+=("enviou o desta máquina") && short+=("enviou")
     if [ "${#short[@]}" -gt 0 ]; then sync_status ok "$(IFS=,; echo "${short[*]}" | sed 's/,/ · /g')"; else sync_status ok ""; fi
     if [ "${#got[@]}" -gt 0 ]; then
@@ -239,6 +272,7 @@ do_status() {
   else up="(sem remoto)"; fi
   echo "$br → $up: à frente $ahead · atrás $behind"
   private_git && echo "privado ($PRIVATE): $(pg status --porcelain | wc -l) modificado(s)"
+  config_git && echo "configurações ($CONFIG_REPO): $(cg status --porcelain | wc -l) modificado(s)"
   printf 'modificados: crater %s · orbit %s · resto %s\n' \
     "$(g status --porcelain -- crater | wc -l)" "$(g status --porcelain -- orbit | wc -l)" \
     "$(g status --porcelain -- . ':!crater' ':!orbit' | wc -l)"

@@ -79,8 +79,9 @@ if [ -n "$PRIVATE" ]; then
   fi
   echo "privado: aplicado de $PRIVATE"
 fi
-# pasta configuracoes/ do clone (o que o regolith lê); depois de aplicar o privado, para já ligar o que veio dele
-"$PWD/../scripts/configuracoes.sh"
+# configurações do regolith: o repositório regolith-config (cai em configuracoes/ do clone sem ele); depois de aplicar
+# o privado, para já trazer o que veio dele
+"$PWD/../scripts/config-repo.sh"
 # Arch nativo: configs do desktop (niri, openbox, rofi). No WSL nada disso se aplica. /etc/greetd fica só como referência
 # (linux/system/), porque precisa de root: aplique à mão se precisar.
 if [ "$IS_WSL" = 0 ] && [ -d linux/home ]; then
@@ -206,6 +207,8 @@ fi
 # (os links oxid-moon e hub-tui cobrem os nomes antigos)
 proj="$(cd "$PWD/.." && pwd)/crater/projects"
 [ -n "$PRIVATE" ] && [ -d "$PRIVATE/projects" ] && proj="$PRIVATE/projects"
+. "$PWD/../scripts/config-path.sh"
+[ -d "$CONFIG_REPO/comum/projects" ] && proj="$CONFIG_REPO/comum/projects"
 mkdir -p "$HOME/.config/regolith" && ln -sfn "$proj" "$HOME/.config/regolith/projects"
 # arquivos privados que vivem dentro do clone (repo/): link + .git/info/exclude, para nunca entrarem num commit
 if [ -n "$PRIVATE" ] && [ -d "$PRIVATE/repo" ]; then
