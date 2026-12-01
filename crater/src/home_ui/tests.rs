@@ -1030,7 +1030,7 @@ fn wrap_breaks_on_words_newlines_and_long_words() {
 
 fn claude_tab() -> HomeTab {
     HomeTab::new(
-        crate::home_cfg::parse(include_str!("../../docs/mr-smith-classico.toml")).unwrap(),
+        crate::home_cfg::parse(include_str!("../../docs/mr-smith.toml")).unwrap(),
         None,
     )
 }

@@ -10,7 +10,6 @@ mod calc_ui;
 mod daily_tab;
 mod daily_ui;
 mod dyn_tab;
-mod gfx;
 mod home_tab;
 mod home_ui;
 mod mini;
@@ -42,9 +41,7 @@ use anyhow::Context;
 use app::{App, Tab, host_cursor_style};
 use ratatui::DefaultTerminal;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind,
-};
+use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use ratatui::layout::Rect;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -191,7 +188,6 @@ fn main() -> anyhow::Result<()> {
     }
     let mut terminal = ratatui::init();
     let result = run(&mut terminal, &mut app);
-    let _ = ratatui::crossterm::execute!(std::io::stdout(), DisableMouseCapture);
     ratatui::restore();
     // a program killed mid-way (nvim in insert mode) cannot put the user's cursor shape back
     let _ = ratatui::crossterm::execute!(std::io::stdout(), host_cursor_style(0));
@@ -228,19 +224,8 @@ fn run(terminal: &mut DefaultTerminal, app: &mut App) -> anyhow::Result<()> {
     }
     let mut was_splash = false;
     let mut cursor_style = 0u8;
-    // clicks are only reported on Mr Smith, so every other tab keeps the terminal's own text selection
-    let mut mouse_on = false;
     while !app.quit {
         animate = anim_env && app.settings.animacoes;
-        if app.wants_mouse() != mouse_on {
-            mouse_on = app.wants_mouse();
-            let out = &mut std::io::stdout();
-            let _ = if mouse_on {
-                ratatui::crossterm::execute!(out, EnableMouseCapture)
-            } else {
-                ratatui::crossterm::execute!(out, DisableMouseCapture)
-            };
-        }
         let size = terminal.size()?;
         // a lit calculator key needs a frame when it lights up and another when it goes out
         let was_lit = app.calc.lit().is_some();
@@ -280,10 +265,6 @@ fn run(terminal: &mut DefaultTerminal, app: &mut App) -> anyhow::Result<()> {
             || (splash && last_draw.elapsed() >= SPLASH_REDRAW);
         let idle = if app.tab == app::Tab::Start {
             START_REDRAW
-        } else if app.tab == app::Tab::Smith && home_ui::office_animating() {
-            Duration::from_millis(50)
-        } else if gfx::active() {
-            Duration::from_millis(gfx::frame_ms())
         } else {
             IDLE_REDRAW
         };
@@ -297,11 +278,6 @@ fn run(terminal: &mut DefaultTerminal, app: &mut App) -> anyhow::Result<()> {
             })?;
             last_frame = Some(frame.buffer.clone());
             (last_draw, last_generation, dirty) = (Instant::now(), generation, false);
-            // pictures a card asked for go over its blank cells; one that went away needs a full repaint
-            if gfx::enabled() && gfx::flush(&mut std::io::stdout())? {
-                terminal.clear()?;
-                dirty = true;
-            }
         }
         // the program on screen picks its cursor shape (nvim: a bar in insert mode); the hub passes it on
         let wanted = app.visible_cursor_style();
@@ -321,7 +297,6 @@ fn run(terminal: &mut DefaultTerminal, app: &mut App) -> anyhow::Result<()> {
         while ready && !app.quit {
             match event::read()? {
                 Event::Key(key) if key.kind == KeyEventKind::Press => app.on_key(key),
-                Event::Mouse(m) => app.on_mouse(m),
                 _ => {}
             }
             dirty = true;

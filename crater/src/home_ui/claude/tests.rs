@@ -533,20 +533,6 @@ fn agents_card_draws_the_room_of_the_selected_account_and_the_header_lists_both(
     assert!(short.contains('▀') && short.contains("PESSOAL"), "{short}");
 }
 
-/// A wide, tall card gets the 3D room: sextant pixels, a label under each desk and both accounts in the header.
-#[test]
-fn a_wide_card_draws_the_3d_room_with_a_label_per_desk() {
-    let s = render(ClaudeView::Agent, &two(), 150, 20);
-    assert!(
-        s.contains("EMPRESA")
-            && s.contains("PESSOAL")
-            && s.contains("● WORKING")
-            && s.contains("● ATENÇÃO"),
-        "{s}"
-    );
-    assert!(s.contains("e visual"), "{s}");
-}
-
 /// A tall card gets the isometric room: both accounts in it, the header lists both and no "h/l" per-account badge swap.
 #[test]
 fn a_tall_card_draws_the_isometric_room_with_both_accounts() {
@@ -845,31 +831,4 @@ fn usage_bar_has_ten_cells_colored_by_position() {
     assert_eq!(spans[9].style.fg, Some(th.bad));
     let half: String = bar(42.0, &th).iter().map(|s| s.content.as_ref()).collect();
     assert_eq!(half, "▰▰▰▰▱▱▱▱▱▱");
-}
-
-#[test]
-fn the_focus_card_shows_what_runs_now_and_the_session() {
-    let mut c = session("EMPRESA");
-    c.request = "arruma o bug do login".into();
-    c.running_test = Some("cargo test".into());
-    c.subagents = 2;
-    let mut term = Terminal::new(TestBackend::new(100, 34)).unwrap();
-    term.draw(|f| room3d::panel(f, f.area(), &[c], 0, &th(), 1000))
-        .unwrap();
-    let buf = term.backend().buffer().clone();
-    let text: String = (0..34)
-        .flat_map(|y| (0..100).map(move |x| (x, y)))
-        .map(|(x, y)| buf[(x, y)].symbol().to_string())
-        .collect();
-    for want in [
-        "Agora",
-        "Rodando",
-        "Sessão",
-        "Mudanças",
-        "Contexto",
-        "cargo test",
-        "2 ativo",
-    ] {
-        assert!(text.contains(want), "falta {want:?}");
-    }
 }

@@ -14,9 +14,7 @@ use crate::themes::Themes;
 use bot_worker::http::{Curl, CurlFetch};
 use dynamic::{LoadError, Manifest};
 use mod_gpu::{Msg, Popup, Shared, Tab as ModoTab};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use regolith_core::groups::Groups;
 use services::{Service, State, Status};
 use std::collections::HashSet;
@@ -1333,14 +1331,6 @@ impl App {
     }
 
     fn home_key(&mut self, key: KeyEvent) {
-        // an agent in focus in the 3D room: Esc (or q, or Enter again) flies the camera back out
-        if self.tab == Tab::Smith
-            && crate::home_ui::office_focused()
-            && matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q'))
-        {
-            crate::home_ui::office_unfocus();
-            return;
-        }
         let ctrl_c =
             key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c');
         match key.code {
@@ -1954,29 +1944,6 @@ impl App {
     /// Force the next frame to re-probe, so an action shows up without waiting a full second.
     fn refresh_soon(&mut self) {
         self.last_refresh = Instant::now() - REFRESH_EVERY;
-    }
-
-    /// The mouse is only read on Mr Smith: a click on an agent's desk in the 3D room puts the camera on it.
-    pub fn on_mouse(&mut self, m: MouseEvent) {
-        if self.tab != Tab::Smith
-            || self.help
-            || self.palette.is_some()
-            || self.shell.is_some()
-            || self.menu.is_some()
-            || !matches!(m.kind, MouseEventKind::Down(MouseButton::Left))
-            || crate::home_ui::office_focused()
-        {
-            return;
-        }
-        if let Some(idx) = crate::home_ui::office_hit(m.column, m.row) {
-            self.smith.claude_sel = Some(idx);
-            crate::home_ui::office_focus(idx);
-        }
-    }
-
-    /// Whether the terminal should report mouse clicks to the hub right now.
-    pub fn wants_mouse(&self) -> bool {
-        self.tab == Tab::Smith
     }
 
     pub fn on_key(&mut self, key: KeyEvent) {

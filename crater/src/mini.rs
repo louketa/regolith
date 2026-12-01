@@ -1477,6 +1477,15 @@ mod tests {
         assert!(tall.iter().all(|l| l.chars().count() <= 40), "{tall:#?}");
     }
 
+    /// One side computed the number and the other read it back from JSON, which may change the last digit.
+    fn assert_same(a: &std::collections::VecDeque<f64>, b: &std::collections::VecDeque<f64>) {
+        assert_eq!(a.len(), b.len(), "{a:?} {b:?}");
+        assert!(
+            a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9),
+            "{a:?} {b:?}"
+        );
+    }
+
     #[test]
     fn every_panel_reads_the_same_samples() {
         let dir = std::env::temp_dir().join(format!("regolith-mini-feed-{}", std::process::id()));
@@ -1485,7 +1494,7 @@ mod tests {
         assert!(a.poll(|| false), "the first panel samples");
         assert!(b.poll(|| panic!("a fresh state is not sampled again")));
         assert_eq!(a.state.seq, b.state.seq);
-        assert_eq!(a.state.history.ram, b.state.history.ram);
+        assert_same(&a.state.history.ram, &b.state.history.ram);
         assert!(!a.poll(|| false), "nothing new within the interval");
         // stale state: whoever polls first samples it, and the other one picks the same sample up
         let mut old = a.state.clone();
@@ -1503,7 +1512,7 @@ mod tests {
         }
         assert!(a.poll(|| false));
         assert_eq!((a.state.seq, a.state.history.ram.len()), (2, 2));
-        assert_eq!(a.state.history.ram, b.state.history.ram);
+        assert_same(&a.state.history.ram, &b.state.history.ram);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

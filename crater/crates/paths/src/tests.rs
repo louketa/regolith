@@ -186,11 +186,20 @@ fn machine_layer_owns_its_files_and_shares_the_rest() {
     fs::write(base.join("configuracoes/wtf.toml"), "comum").unwrap();
     fs::write(base.join("configuracoes/settings.toml"), "comum").unwrap();
     // sem a camada da máquina, tudo vem da pasta comum
-    assert_eq!(conf_file(&h, "settings.toml"), base.join("configuracoes/settings.toml"));
+    assert_eq!(
+        conf_file(&h, "settings.toml"),
+        base.join("configuracoes/settings.toml")
+    );
     fs::create_dir_all(base.join("maquina")).unwrap();
     // com ela: settings.toml é sempre da máquina, mesmo antes de existir; o resto continua comum
-    assert_eq!(conf_file(&h, "settings.toml"), base.join("maquina/settings.toml"));
-    assert_eq!(conf_file(&h, "wtf.toml"), base.join("configuracoes/wtf.toml"));
+    assert_eq!(
+        conf_file(&h, "settings.toml"),
+        base.join("maquina/settings.toml")
+    );
+    assert_eq!(
+        conf_file(&h, "wtf.toml"),
+        base.join("configuracoes/wtf.toml")
+    );
     // um arquivo comum que a máquina sobrescreve passa a vir dela
     fs::write(base.join("maquina/wtf.toml"), "minha").unwrap();
     assert_eq!(conf_file(&h, "wtf.toml"), base.join("maquina/wtf.toml"));

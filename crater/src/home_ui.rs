@@ -861,33 +861,5 @@ pub(crate) fn toggle_office() {
     claude::toggle_iso();
 }
 
-/// Puts the 3D room's camera on session `idx`; `false` when the 3D room is not the view on.
-pub(crate) fn office_focus(idx: usize) -> bool {
-    let on = claude::is_3d();
-    if on {
-        claude::focus_on(idx);
-    }
-    on
-}
-
-pub(crate) fn office_unfocus() {
-    claude::focus_off();
-}
-
-/// An agent is in focus in the 3D room.
-pub(crate) fn office_focused() -> bool {
-    claude::focused()
-}
-
-/// The camera is flying: redraw fast.
-pub(crate) fn office_animating() -> bool {
-    claude::animating()
-}
-
-/// Session whose desk is under the text cell (`x`, `y`) of the 3D room.
-pub(crate) fn office_hit(x: u16, y: u16) -> Option<usize> {
-    claude::hit(x, y)
-}
-
 #[cfg(test)]
 mod tests;

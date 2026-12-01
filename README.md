@@ -37,11 +37,9 @@ Anything one hub starts, any other hub (or the window) can see and stop.
 
 ## Mr Smith
 
-The Claude Code agents that are running, in a 3D room drawn inside the terminal. Each desk is a session: what was
-asked, which phase it's in (reading, editing, testing), how much context is used and whether it's waiting on you.
-`Enter` flies the camera to the desk and opens the details.
-
-![mr smith](docs/gifs/smith.gif)
+The Claude Code agents that are running, one card per subject plus a small room drawn inside the terminal. Each desk
+is a session: what was asked, which phase it's in (reading, editing, testing), how much context is used and whether
+it's waiting on you. `h`/`l` switch sessions.
 
 ![mr smith in the window](docs/screenshots/gui-smith.png)
 

@@ -17,9 +17,7 @@ use ratatui::widgets::{Paragraph, Wrap};
 use std::sync::OnceLock;
 
 mod room;
-mod room3d;
-pub(crate) use room::{is_3d, toggle_iso};
-pub(crate) use room3d::{animating, focus_off, focus_on, focused, hit};
+pub(crate) use room::toggle_iso;
 
 /// Agent Smith animations, one file per state: first line `W H N`, then N frames of H lines of W RGB pixels
 /// (`rrggbb`). Two pixel rows become one text row (upper half block: foreground = upper pixel, background = lower).

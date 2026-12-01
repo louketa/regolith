@@ -254,35 +254,12 @@ fn claude_panel_needs_a_known_view_and_refreshes_every_second() {
     }
 }
 
+/// The built-in layout (`docs/mr-smith.toml`): one page with every card as its own panel.
 #[test]
-fn the_smith_layout_is_valid_and_has_the_bar_and_the_room() {
+fn the_smith_layout_has_every_claude_view_once() {
     let c = parse(SMITH_LAYOUT).unwrap();
     assert_eq!(c.pages.len(), 1);
     assert_eq!(c.pages[0].name, "mr smith");
-    let views: Vec<ClaudeView> = c.pages[0]
-        .panels
-        .iter()
-        .map(|p| match p.kind {
-            Kind::Claude { view } => view,
-            _ => panic!("painel que não é claude na página claude"),
-        })
-        .collect();
-    // the default layout: the Claude Code bar and the room, which carries the rest of the information as objects
-    let want = [ClaudeView::Overview, ClaudeView::Agent];
-    assert_eq!(views.len(), want.len());
-    for v in want {
-        assert_eq!(
-            views.iter().filter(|x| **x == v).count(),
-            1,
-            "{v:?} deve aparecer uma vez"
-        );
-    }
-}
-
-/// The layout with every card as its own panel stays available (`docs/mr-smith-classico.toml`).
-#[test]
-fn the_classic_smith_layout_has_every_claude_view_once() {
-    let c = parse(include_str!("../../../../docs/mr-smith-classico.toml")).unwrap();
     let views: Vec<ClaudeView> = c.pages[0]
         .panels
         .iter()

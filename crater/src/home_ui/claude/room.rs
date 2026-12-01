@@ -463,14 +463,13 @@ fn desk_rows(
 
 static MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Which view of the agents is on: 0 = 3D room, 1 = isometric room, 2 = one room per account.
-/// `HUB_ROOM=3d|iso|room` picks the first, `e` cycles.
+/// Which view of the agents is on: 0 = isometric room, 1 = one room per account.
+/// `HUB_ROOM=iso|room` picks the first, `e` cycles.
 fn mode() -> u8 {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         let m = match std::env::var("HUB_ROOM").as_deref().map(str::trim) {
-            Ok("iso") => 1,
-            Ok("room") => 2,
+            Ok("room") => 1,
             _ => 0,
         };
         MODE.store(m, std::sync::atomic::Ordering::Relaxed);
@@ -478,15 +477,10 @@ fn mode() -> u8 {
     MODE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The 3D room is the view on (the only one with a focus mode).
-pub(crate) fn is_3d() -> bool {
-    mode() == 0
-}
-
-/// `e` on a Claude card: 3D room -> isometric room -> room per account.
+/// `e` on a Claude card: isometric room <-> room per account.
 pub(crate) fn toggle_iso() {
     let m = mode();
-    MODE.store((m + 1) % 3, std::sync::atomic::Ordering::Relaxed);
+    MODE.store((m + 1) % 2, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The isometric variant: every session of both accounts in one small room.
@@ -555,11 +549,7 @@ pub(super) fn draw(
     th: &Theme,
     now: i64,
 ) -> bool {
-    let m = mode();
-    if m == 0 && super::room3d::draw(f, area, sessions, cur, th, now) {
-        return true;
-    }
-    if m <= 1 && draw_iso(f, area, sessions, cur, th, now) {
+    if mode() == 0 && draw_iso(f, area, sessions, cur, th, now) {
         return true;
     }
     let profile = sessions[cur].profile.as_str();

@@ -622,15 +622,6 @@ impl HomeTab {
         self.claude_sel = Some((cur as isize + delta).rem_euclid(n) as usize);
     }
 
-    /// Enter on a Claude card: the 3D room's camera goes to the selected agent (`false` = nothing to focus).
-    fn focus_agent(&mut self) -> bool {
-        let Some(cur) = home_src::claude::pick(self.claude_sessions(), self.claude_sel) else {
-            return false;
-        };
-        self.claude_sel = Some(cur);
-        crate::home_ui::office_focus(cur)
-    }
-
     fn focused_is_feed(&self) -> bool {
         self.focused_kind()
             .is_some_and(|k| matches!(k, Kind::Feed { .. }))
@@ -904,7 +895,6 @@ impl HomeTab {
             KeyCode::Char('j') | KeyCode::Down => self.scroll_by(1),
             KeyCode::Char('k') | KeyCode::Up => self.scroll_by(-1),
             KeyCode::Char('e') if claude => crate::home_ui::toggle_office(),
-            KeyCode::Enter if claude && self.focus_agent() => {}
             KeyCode::Char('h') | KeyCode::Left if claude => self.switch_claude(-1),
             KeyCode::Char('l') | KeyCode::Right if claude => self.switch_claude(1),
             KeyCode::Char('h') | KeyCode::Left if github => self.switch_repo(-1),

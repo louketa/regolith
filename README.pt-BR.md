@@ -34,11 +34,9 @@ O que um hub sobe, qualquer outro hub (ou a janela) enxerga e consegue parar.
 
 ## Mr Smith
 
-Os agentes do Claude Code que estão rodando, numa sala 3D desenhada no próprio terminal. Cada mesa é uma sessão:
-o que pediram, em que fase está (lendo, editando, testando), quanto de contexto já foi e se está esperando você.
-`Enter` leva a câmera até a mesa e abre o detalhe.
-
-![mr smith](docs/gifs/smith.gif)
+Os agentes do Claude Code que estão rodando, um cartão por assunto e uma salinha desenhada no próprio terminal. Cada
+mesa é uma sessão: o que pediram, em que fase está (lendo, editando, testando), quanto de contexto já foi e se está
+esperando você. `h`/`l` trocam de sessão.
 
 ![mr smith na janela](docs/screenshots/gui-smith.png)
 
