@@ -174,6 +174,17 @@ json.dump(old,open(p,"w"),indent=2,ensure_ascii=False)' "$HOME/.cursor/cli-confi
   echo "agent: statusline em ~/.cursor (precisa do ~/.claude/scripts/statusline-dev.sh)"
 fi
 
+# codex (Codex CLI): script da statusline + provider MCP registrado no config.toml (o tema vem do `theme set`)
+CX="${PRIVATE:+$PRIVATE/codex}"
+if [ -n "$CX" ] && [ -f "$CX/scripts/statusline-codex.py" ]; then
+  mkdir -p "$HOME/.codex/scripts"
+  cp -a "$CX/scripts/statusline-codex.py" "$HOME/.codex/scripts/"
+  if command -v codex >/dev/null 2>&1 && ! grep -q "mcp_servers.regolith-statusline" "$HOME/.codex/config.toml" 2>/dev/null; then
+    codex mcp add regolith-statusline -- python3 -u "$HOME/.codex/scripts/statusline-codex.py" >/dev/null 2>&1 || true
+  fi
+  echo "codex: statusline em ~/.codex (abra /statusline > Choose a status line provider > Regolith; precisa do ~/.claude/scripts/statusline-dev.sh)"
+fi
+
 # atalhos do Claude Code: o arquivo é deste repo, os dois perfis só apontam para ele
 for d in "$HOME/.claude" "$HOME/.claude-personal"; do
   mkdir -p "$d"

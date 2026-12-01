@@ -255,6 +255,8 @@ pub fn install_extras(ctx: &Ctx, name: &str) -> anyhow::Result<()> {
         }
     }
 
+    install_codex(ctx, colorize, &src)?;
+
     // git: include the delta file (a missing include file is ignored by git)
     let gitconfig = ctx.home.join(".gitconfig");
     let text = std::fs::read_to_string(&gitconfig).unwrap_or_default();
@@ -275,6 +277,46 @@ pub fn install_extras(ctx: &Ctx, name: &str) -> anyhow::Result<()> {
         if let Ok(exe) = std::env::current_exe() {
             detached(exe, &["_claude", name, "0.9"]);
         }
+    }
+    Ok(())
+}
+
+/// Codex CLI: the same generated `.tmTheme` as bat, as `~/.codex/themes/regolith.tmTheme` + `theme = "regolith"` under
+/// `[tui]` in config.toml (classic takes the line out again). The statusline comes from `~/.codex/scripts/statusline-codex.py`,
+/// which already reads the Claude theme. No `~/.codex/config.toml` = Codex is not installed here: nothing to do.
+fn install_codex(ctx: &Ctx, colorize: bool, src: &Path) -> anyhow::Result<()> {
+    let dir = ctx.home.join(".codex");
+    let config = dir.join("config.toml");
+    if !config.exists() {
+        return Ok(());
+    }
+    if colorize {
+        write(
+            dir.join("themes/regolith.tmTheme"),
+            read(src.join("bat.tmTheme"))?,
+        )?;
+    }
+    let text = read(&config)?;
+    let theme_line = Regex::new(r#"(?m)^theme\s*=\s*"regolith"\s*\n?"#)?;
+    let new = if colorize {
+        if theme_line.is_match(&text) {
+            return Ok(());
+        }
+        let header = Regex::new(r"(?m)^\[tui\]\s*$")?;
+        if header.is_match(&text) {
+            header
+                .replacen(&text, 1, |c: &regex::Captures| {
+                    format!("{}\ntheme = \"regolith\"", &c[0])
+                })
+                .into_owned()
+        } else {
+            format!("{}\n\n[tui]\ntheme = \"regolith\"\n", text.trim_end_matches('\n'))
+        }
+    } else {
+        theme_line.replace(&text, "").into_owned()
+    };
+    if new != text {
+        write(&config, new)?;
     }
     Ok(())
 }

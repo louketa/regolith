@@ -141,6 +141,13 @@ if [ -n "$PRIV_OUT" ]; then
     cp -a "$HOME/.cursor/scripts/statusline-cursor.sh" "$CUR/scripts/"
     python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps({k:d[k] for k in ("statusLine",) if k in d},indent=2,ensure_ascii=False))' "$HOME/.cursor/cli-config.json" > "$CUR/settings.json"
   fi
+  # codex (Codex CLI): só o script da statusline (o provider MCP e o tema entram no config.toml pelo restore/theme set)
+  COD="$PRIV_OUT/codex"
+  rm -rf "$COD"
+  if [ -f "$HOME/.codex/scripts/statusline-codex.py" ]; then
+    mkdir -p "$COD/scripts"
+    cp -a "$HOME/.codex/scripts/statusline-codex.py" "$COD/scripts/"
+  fi
 fi
 
 # exporta cada tema do nvim como pacote independente (themes/<nome>.nvim) — nunca perde o tema
