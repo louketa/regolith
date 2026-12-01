@@ -1491,7 +1491,16 @@ mod tests {
         let mut old = a.state.clone();
         old.at -= SAMPLE_MS;
         a.store(&old).unwrap();
-        assert!(b.poll(|| false));
+        // a process another test is spawning holds a copy of the lock until it execs: the panel just
+        // samples on a later tick, so the test waits for it
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !b.poll(|| false) {
+            assert!(
+                std::time::Instant::now() < until,
+                "the stale state is never sampled"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
         assert!(a.poll(|| false));
         assert_eq!((a.state.seq, a.state.history.ram.len()), (2, 2));
         assert_eq!(a.state.history.ram, b.state.history.ram);
