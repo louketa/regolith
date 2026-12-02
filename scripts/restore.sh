@@ -184,8 +184,9 @@ if [ -n "$CX" ] && [ -f "$CX/scripts/statusline-codex.py" ]; then
   fi
   if command -v codex >/dev/null 2>&1; then
     codex features enable tui_extensions_statusline >/dev/null 2>&1 || true
+    python3 -I "$PWD/../scripts/codex-statusline-config.py" "$HOME/.codex/config.toml"
   fi
-  echo "codex: statusline em ~/.codex (abra /statusline > Choose a status line provider > Regolith; precisa do ~/.claude/scripts/statusline-dev.sh)"
+  echo "codex: statusline Regolith selecionada em ~/.codex (reinicie o CLI; precisa do ~/.claude/scripts/statusline-dev.sh)"
 fi
 
 # GitHub Copilot CLI: usa a statusline do Regolith e preserva as demais preferências locais.
