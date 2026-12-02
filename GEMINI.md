@@ -1,0 +1,3 @@
+# Regolith
+
+@./AGENTS.md

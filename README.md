@@ -43,6 +43,12 @@ it's waiting on you. `h`/`l` switch sessions.
 
 ![mr smith in the window](docs/screenshots/gui-smith.png)
 
+## Coding agents
+
+`AGENTS.md` holds project instructions for Codex, Junie, Cursor CLI, and GitHub Copilot CLI; `GEMINI.md` imports the same content. Claude Code and other agents can also read a local `CLAUDE.md` when present. That local file may contain personal context and is not versioned.
+
+Claude Code, Antigravity CLI, Cursor CLI, Codex CLI, and Copilot CLI have status lines for session and project information. The theme engine colors the terminal and agents with native integrations; the others inherit the terminal's ANSI colors. After `restore.sh`, restart Codex CLI and select **Regolith** in `/statusline` once. Junie CLI reads the shared instructions and inherits the terminal's ANSI colors, but does not provide a custom status line.
+
 ## Themes
 
 46 palettes with live preview. Apply one and it all changes together: terminal, tmux, nvim, btop, lazygit, the
