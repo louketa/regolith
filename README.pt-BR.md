@@ -40,6 +40,12 @@ esperando você. `h`/`l` trocam de sessão.
 
 ![mr smith na janela](docs/screenshots/gui-smith.png)
 
+## Agentes de código
+
+`AGENTS.md` concentra as instruções do projeto para Codex, Junie, Cursor CLI e Copilot CLI; `GEMINI.md` importa o mesmo conteúdo. Claude Code e os outros agentes também podem ler o `CLAUDE.md` local, quando ele existir. O arquivo local pode conter contexto pessoal e não é versionado.
+
+Claude Code, Antigravity CLI, Cursor CLI, Codex CLI e Copilot CLI têm statuslines que mostram informações de sessão e do projeto. O motor de temas colore o terminal e os agentes que oferecem integração própria; os demais herdam as cores ANSI do terminal. O `restore.sh` seleciona o provider Regolith no Codex; reinicie o CLI depois de restaurar. Junie CLI lê as instruções compartilhadas e herda as cores ANSI do terminal, mas não oferece uma statusline customizada.
+
 ## Temas
 
 46 paletas com prévia ao vivo. Aplicou, muda junto: terminal, tmux, nvim, btop, lazygit, a janela, a barra do

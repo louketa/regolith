@@ -155,7 +155,7 @@ p=sys.argv[1]; new=json.load(open(sys.argv[2]))
 try: old=json.load(open(p))
 except (OSError,ValueError): old={}
 old.update(new)
-old.pop("colorScheme",None) if "colorScheme" not in new else None
+if "colorScheme" not in new: old["colorScheme"]="terminal"
 json.dump(old,open(p,"w"),indent=2,ensure_ascii=False)' "$AGY/settings.json" "$GM/settings.json"
   echo "agy: statusline em ~/.gemini/antigravity-cli (precisa do ~/.claude/scripts/statusline-dev.sh)"
 fi
@@ -182,7 +182,28 @@ if [ -n "$CX" ] && [ -f "$CX/scripts/statusline-codex.py" ]; then
   if command -v codex >/dev/null 2>&1 && ! grep -q "mcp_servers.regolith-statusline" "$HOME/.codex/config.toml" 2>/dev/null; then
     codex mcp add regolith-statusline -- python3 -u "$HOME/.codex/scripts/statusline-codex.py" >/dev/null 2>&1 || true
   fi
-  echo "codex: statusline em ~/.codex (abra /statusline > Choose a status line provider > Regolith; precisa do ~/.claude/scripts/statusline-dev.sh)"
+  if command -v codex >/dev/null 2>&1; then
+    codex features enable tui_extensions_statusline >/dev/null 2>&1 || true
+    python3 -I "$PWD/../scripts/codex-statusline-config.py" "$HOME/.codex/config.toml"
+  fi
+  echo "codex: statusline Regolith selecionada em ~/.codex (reinicie o CLI; precisa do ~/.claude/scripts/statusline-dev.sh)"
+fi
+
+# GitHub Copilot CLI: usa a statusline do Regolith e preserva as demais preferências locais.
+if command -v copilot >/dev/null 2>&1 || [ -d "$HOME/.copilot" ]; then
+  CP="$HOME/.copilot"
+  mkdir -p "$CP/scripts"
+  cp -a "$PWD/../scripts/statusline-copilot.py" "$CP/scripts/"
+  chmod 755 "$CP/scripts/statusline-copilot.py"
+  if [ -f "$CP/settings.json" ]; then cp -a "$CP/settings.json" "$CP/settings.json.bak-$stamp"; fi
+  python3 -I -c 'import json,os,shlex,sys
+p,script=sys.argv[1:]
+try: d=json.load(open(p))
+except (OSError,ValueError): d={}
+d["statusLine"]={"type":"command","command":"python3 -u "+shlex.quote(script),"refreshInterval":10}
+with open(p,"w") as f: json.dump(d,f,indent=2,ensure_ascii=False); f.write("\n")' "$CP/settings.json" "$CP/scripts/statusline-copilot.py"
+  chmod 600 "$CP/settings.json"
+  echo "copilot: statusline do Regolith em ~/.copilot/settings.json"
 fi
 
 # atalhos do Claude Code: o arquivo é deste repo, os dois perfis só apontam para ele
