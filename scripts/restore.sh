@@ -143,21 +143,27 @@ print(json.dumps(new,indent=2,ensure_ascii=False))' "$HOME/.claude/settings.json
   echo "claude: configs em ~/.claude (empresa) e ~/.claude-personal (pessoal); faça /login em cada perfil"
 fi
 
-# agy (antigravity-cli): scripts da statusline + merge de statusLine/colorScheme no settings.json (o resto, como model e trustedWorkspaces, é da máquina)
+# agy (antigravity-cli): scripts da statusline, GEMINI.md global e merge das preferências no settings.json (model e trustedWorkspaces ficam na máquina)
 GM="${PRIVATE:+$PRIVATE/gemini}"
-if [ -n "$GM" ] && [ -f "$GM/settings.json" ]; then
+if [ -n "$GM" ] && [ -d "$GM" ]; then
   AGY="$HOME/.gemini/antigravity-cli"
   mkdir -p "$AGY"
   [ -d "$GM/scripts" ] && cp -a "$GM/scripts" "$AGY/"
-  [ -f "$AGY/settings.json" ] && cp -a "$AGY/settings.json" "$AGY/settings.json.bak-$stamp"
-  python3 -I -c 'import json,os,sys
+  if [ -f "$GM/settings.json" ]; then
+    [ -f "$AGY/settings.json" ] && cp -a "$AGY/settings.json" "$AGY/settings.json.bak-$stamp"
+    python3 -I -c 'import json,os,sys
 p=sys.argv[1]; new=json.load(open(sys.argv[2]))
 try: old=json.load(open(p))
 except (OSError,ValueError): old={}
 old.update(new)
 if "colorScheme" not in new: old["colorScheme"]="terminal"
 json.dump(old,open(p,"w"),indent=2,ensure_ascii=False)' "$AGY/settings.json" "$GM/settings.json"
-  echo "agy: statusline em ~/.gemini/antigravity-cli (precisa do ~/.claude/scripts/statusline-dev.sh)"
+  fi
+  if [ -f "$GM/GEMINI.md" ]; then
+    if [ -e "$HOME/.gemini/GEMINI.md" ] && [ ! -L "$HOME/.gemini/GEMINI.md" ]; then mv "$HOME/.gemini/GEMINI.md" "$HOME/.gemini/GEMINI.md.bak-$stamp"; fi
+    ln -sfn "$GM/GEMINI.md" "$HOME/.gemini/GEMINI.md"
+  fi
+  echo "agy: statusline e contexto em ~/.gemini/antigravity-cli (precisa do ~/.claude/scripts/statusline-dev.sh)"
 fi
 
 # agent (Cursor CLI): scripts da statusline + merge de statusLine no cli-config.json (o resto é da máquina)

@@ -123,15 +123,18 @@ if [ -n "$PRIV_OUT" ]; then
     [ -f "$HOME/.claude/settings.local.json" ] && cp -a "$HOME/.claude/settings.local.json" "$C/"
     for d in scripts agents themes; do [ -d "$HOME/.claude/$d" ] && cp -a "$HOME/.claude/$d" "$C/$d"; done
   fi
-  # agy (antigravity-cli): só o que é nosso (scripts da statusline + chaves statusLine/colorScheme do settings.json).
+  # agy (antigravity-cli): scripts da statusline, GEMINI.md e preferências portáteis do settings.json.
+  # NÃO apagar gemini/ inteiro: GEMINI.md pode ser a origem do symlink em ~/.gemini/GEMINI.md.
   # model, trustedWorkspaces, credenciais e histórico ficam na máquina.
   G="$PRIV_OUT/gemini"
-  rm -rf "$G"
+  mkdir -p "$G" && rm -rf "$G/scripts" "$G/settings.json"
   AGY="$HOME/.gemini/antigravity-cli"
   if [ -f "$AGY/settings.json" ]; then
-    mkdir -p "$G"
     [ -d "$AGY/scripts" ] && cp -a "$AGY/scripts" "$G/scripts"
-    python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps({k:d[k] for k in ("statusLine","colorScheme") if k in d},indent=2,ensure_ascii=False))' "$AGY/settings.json" > "$G/settings.json"
+    python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); keys=("statusLine","colorScheme","agentMode","editorMode","vimInsertFirst","altScreenMode","notifications"); print(json.dumps({k:d[k] for k in keys if k in d},indent=2,ensure_ascii=False))' "$AGY/settings.json" > "$G/settings.json"
+  fi
+  if [ -f "$HOME/.gemini/GEMINI.md" ] && [ ! -L "$HOME/.gemini/GEMINI.md" ]; then
+    cp -a "$HOME/.gemini/GEMINI.md" "$G/GEMINI.md"
   fi
   # agent (Cursor CLI): só a statusline (script + chave statusLine do cli-config.json)
   CUR="$PRIV_OUT/cursor"
