@@ -184,7 +184,7 @@ _nvm_args=()
 grep -qE '^\s*(prefix|globalconfig)\s*=' ~/.npmrc 2>/dev/null && _nvm_args=(--no-use)
 if [[ -z ${_nvm_args[*]} && -r $NVM_DIR/alias/default ]]; then
   _nvm_def=$(<$NVM_DIR/alias/default)
-  _nvm_bin=($NVM_DIR/versions/node/${_nvm_def}*(N/On[1]))
+  _nvm_bin=($NVM_DIR/versions/node/v${_nvm_def#v}*(N/On[1]))
   [[ -n $_nvm_bin ]] && export PATH="${_nvm_bin[1]}/bin:$PATH"
   unset _nvm_def _nvm_bin
 fi
