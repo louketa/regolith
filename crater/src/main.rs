@@ -7,6 +7,7 @@ mod brain_ui;
 mod calc_pad;
 mod calc_tab;
 mod calc_ui;
+mod chats;
 mod daily_tab;
 mod daily_ui;
 mod dyn_tab;

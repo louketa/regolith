@@ -4,7 +4,8 @@
 //! graphs are shared by every window (`Feed`): one panel samples, all of them draw the same state.
 
 use crate::app::{Group, open_url};
-use crate::{home_src, inspect, projects, ssh_tab};
+use crate::chats::{self, Agent, Chat, Chats};
+use crate::{home_src, inspect, projects};
 use mod_gpu::Theme;
 use mod_gpu::nvidia::{GpuSample, parse_sample};
 use ratatui::Frame;
@@ -27,6 +28,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// Conversations listed under the systems.
+const CHAT_LIMIT: usize = 30;
 const SAMPLE_EVERY: Duration = Duration::from_secs(2);
 const SAMPLE_MS: u64 = 2_000;
 /// nvidia-smi without a working driver is slow to fail: ask again only now and then.
@@ -395,6 +398,8 @@ pub enum Click {
     /// Index in the list of systems on screen.
     System(usize),
     Group,
+    /// The agent tabs above the history: a click shows the next one.
+    Agent,
 }
 
 type Row = (Line<'static>, Option<Click>);
@@ -402,13 +407,8 @@ type Row = (Line<'static>, Option<Click>);
 /// What sits under the systems list; the cursor walks into it after the last system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Item {
-    Hub,
-    Wtf,
-    Config,
-    /// Header of the SSH section, which folds.
-    Ssh,
-    /// One connection of `ssh.toml`.
-    Server(usize),
+    /// One conversation of the Claude history, newest first.
+    Chat(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -435,9 +435,11 @@ pub struct Panel {
     selected: usize,
     /// Where Ctrl+↑ goes back to after Ctrl+↓ left the systems.
     last_system: usize,
-    /// Connections of `ssh.toml`, listed under the SSH header while it is open.
-    ssh: ssh_tab::SshTab,
-    ssh_open: bool,
+    /// Recent Claude Code conversations of both accounts, listed under the systems.
+    chats: Chats,
+    /// Whose conversations the list shows.
+    agent: Agent,
+    home: PathBuf,
     focused: bool,
     confirm: Option<Act>,
     notice: Option<String>,
@@ -456,8 +458,8 @@ pub enum Out {
     Nothing,
     Go(Go),
     Config,
-    /// Index of the `ssh.toml` connection to open in a new window.
-    Connect(usize),
+    /// Index of the conversation to resume in a new window.
+    Resume(usize),
     Log(std::path::PathBuf),
     /// Give the keyboard back to the pane being worked on.
     Back,
@@ -476,8 +478,9 @@ impl Panel {
             groups: Groups::default(),
             selected: 0,
             last_system: 0,
-            ssh: ssh_tab::SshTab::default(),
-            ssh_open: false,
+            chats: Chats::default(),
+            agent: Agent::default(),
+            home: PathBuf::new(),
             focused: false,
             confirm: None,
             notice: None,
@@ -559,16 +562,20 @@ impl Panel {
         }
     }
 
+    /// Shows the history of another agent; the cursor stays on the list when it was there.
+    fn set_agent(&mut self, agent: Agent) {
+        self.agent = agent;
+        self.chats.reload(&self.home, agent, CHAT_LIMIT);
+        let end = (self.shown.len() + self.chats.list.len()).saturating_sub(1);
+        self.selected = self.selected.min(end);
+    }
+
     fn other_group(&self) -> Group {
         Group((self.group.0 + 1) % self.groups.len().max(1))
     }
 
     fn items(&self) -> Vec<Item> {
-        let mut out = vec![Item::Hub, Item::Wtf, Item::Config, Item::Ssh];
-        if self.ssh_open {
-            out.extend((0..self.ssh.entries.len()).map(Item::Server));
-        }
-        out
+        (0..self.chats.list.len()).map(Item::Chat).collect()
     }
 
     /// The item under the cursor, when it is past the systems.
@@ -579,22 +586,7 @@ impl Panel {
 
     fn activate(&mut self, item: Item) -> Out {
         match item {
-            Item::Hub => Out::Go(Go::Hub),
-            Item::Wtf => Out::Go(Go::Wtf),
-            Item::Config => Out::Config,
-            Item::Ssh => {
-                self.fold_ssh(!self.ssh_open);
-                Out::Nothing
-            }
-            Item::Server(i) => Out::Connect(i),
-        }
-    }
-
-    /// Folding from inside the section leaves the cursor on its header.
-    fn fold_ssh(&mut self, open: bool) {
-        self.ssh_open = open;
-        if !open && matches!(self.items().last(), Some(Item::Ssh)) {
-            self.selected = self.selected.min(self.shown.len() + self.items().len() - 1);
+            Item::Chat(i) => Out::Resume(i),
         }
     }
 
@@ -668,10 +660,19 @@ impl Panel {
             return Out::Nothing;
         }
         self.notice = None;
-        let last = self.shown.len() + self.items().len() - 1;
+        let last = (self.shown.len() + self.items().len()).saturating_sub(1);
         match code {
             KeyCode::Char('j') | KeyCode::Down => self.selected = (self.selected + 1).min(last),
             KeyCode::Char('k') | KeyCode::Up => self.selected = self.selected.saturating_sub(1),
+            KeyCode::Tab if self.shortcut().is_some() => self.set_agent(self.agent.next()),
+            KeyCode::BackTab => self.set_agent(self.agent.prev()),
+            KeyCode::Char('a') => self.set_agent(self.agent.next()),
+            KeyCode::Char('A') => self.set_agent(self.agent.prev()),
+            KeyCode::Char(c @ '1'..='6')
+                if self.shortcut().is_some() && (c as usize - '1' as usize) < Agent::ALL.len() =>
+            {
+                self.set_agent(Agent::ALL[c as usize - '1' as usize])
+            }
             KeyCode::Char(c @ '1'..='9') if (c as usize - '1' as usize) < self.groups.len() => {
                 self.set_group(Group(c as usize - '1' as usize))
             }
@@ -702,10 +703,6 @@ impl Panel {
                 Some(_) => self.notice = Some("Sem log ainda.".into()),
                 None => {}
             },
-            KeyCode::Right if self.shortcut() == Some(Item::Ssh) => self.fold_ssh(true),
-            KeyCode::Left if matches!(self.shortcut(), Some(Item::Ssh | Item::Server(_))) => {
-                self.fold_ssh(false)
-            }
             KeyCode::Char('O') => return Out::Config,
             KeyCode::Char('w') => return Out::Go(Go::Wtf),
             KeyCode::Char('h') => return Out::Go(Go::Hub),
@@ -725,6 +722,7 @@ impl Panel {
             }
             Click::System(i) => (self.selected, self.confirm) = (i, None),
             Click::Group => self.set_group(self.other_group()),
+            Click::Agent => self.set_agent(self.agent.next()),
         }
         Out::Nothing
     }
@@ -811,13 +809,28 @@ impl Panel {
             Line::from(format!(" {}", "─".repeat(36)).fg(th.muted)),
             None,
         ));
+        let mut tabs = vec![" ".into()];
+        for (i, agent) in Agent::ALL.iter().enumerate() {
+            if i > 0 {
+                tabs.push(" ".into());
+            }
+            let span = agent.label().to_string();
+            tabs.push(if *agent == self.agent {
+                span.fg(th.accent).bold().underlined()
+            } else {
+                span.fg(th.muted)
+            });
+        }
+        out.push((Line::from(tabs), Some(Click::Agent)));
         for (i, item) in self.items().into_iter().enumerate() {
             let selected = self.focused && self.selected == self.shown.len() + i;
             out.push((self.item_line(item, selected, th), Some(Click::Item(item))));
         }
-        if self.ssh_open && self.ssh.entries.is_empty() {
-            let why = self.ssh.error.as_deref().unwrap_or("nenhum no ssh.toml");
-            out.push((Line::from(format!("     {why}").fg(th.muted)), None));
+        if self.chats.list.is_empty() {
+            out.push((
+                Line::from(" nenhuma conversa deste agente".fg(th.muted)),
+                None,
+            ));
         }
         out
     }
@@ -849,36 +862,30 @@ impl Panel {
     }
 
     fn item_line(&self, item: Item, selected: bool, th: &Theme) -> Line<'static> {
-        let open = item == Item::Ssh && self.ssh_open;
-        let (name, key) = match item {
-            Item::Hub => ("abrir o hub".to_string(), "C-Space h"),
-            Item::Wtf => ("WTF".to_string(), "C-Space W"),
-            Item::Config => ("Configurações".to_string(), "O"),
-            Item::Ssh => (format!("SSH ({})", self.ssh.entries.len()), ""),
-            Item::Server(i) => (
-                self.ssh
-                    .entries
-                    .get(i)
-                    .map(|e| e.name.clone())
-                    .unwrap_or_default(),
-                "",
-            ),
+        let Item::Chat(i) = item;
+        let Some(chat) = self.chats.list.get(i) else {
+            return Line::default();
         };
-        let mark = match (item, selected) {
-            (Item::Server(_), _) => "    ◦",
-            (_, true) if open => " ▼",
-            (_, true) => " ▶",
-            (_, false) if open => " ▾",
-            (_, false) => " ▸",
-        };
+        let age = chats::age(chat.modified, SystemTime::now());
+        let width = usize::from(self.size.0).max(20);
+        let room = width.saturating_sub(age.chars().count() + 6);
+        let mut title: String = chat.title.chars().take(room).collect();
+        if chat.title.chars().count() > room {
+            title.pop();
+            title.push('…');
+        }
+        let pad = " ".repeat(room.saturating_sub(title.chars().count()));
+        // personal account marked, so the same title on both accounts is told apart
+        let mark = if chat.personal { " ◦" } else { " •" };
         // a solid button, so it never looks like one more system
         if selected {
-            Line::from(format!("{:<38}", format!("{mark} {name:<14}{key}")))
+            Line::from(format!("{mark} {title}{pad} {age}"))
                 .style(Style::default().bg(th.accent).fg(Color::Black).bold())
         } else {
             Line::from(vec![
-                format!("{mark} {name:<14}").fg(th.text),
-                key.to_string().fg(th.muted),
+                format!("{mark} ").fg(if chat.personal { th.accent2 } else { th.muted }),
+                format!("{title}{pad}").fg(th.text),
+                format!(" {age}").fg(th.muted),
             ])
         }
     }
@@ -1116,29 +1123,33 @@ fn popup(pane: Option<&str>, title: &str, program: &Path, args: &[&str]) {
     std::thread::spawn(move || popup.status());
 }
 
-/// Runs `ssh` (`$0` and its arguments) and, when the connection itself fails (255), waits so the error can be read:
-/// the window would otherwise close at once.
-const SSH_SCRIPT: &str =
-    r#""$0" "$@"; [ $? -eq 255 ] || exit 0; printf '\nssh falhou. Enter fecha. '; read -r _"#;
-
-/// A new tmux window running `ssh`. The connection's arguments are never part of the script text.
-fn connect_args(entry: &ssh_tab::SshEntry, home: &Path) -> Result<Vec<String>, String> {
-    let launch = inspect::ssh(
-        &entry.id,
-        &entry.description,
-        &entry.args,
-        &inspect::find_in_path,
-        home,
-    )?;
-    let mut args = inspect::tmux_window_args(&launch);
-    let at = args.iter().position(|a| a == "--").ok_or("sem comando")? + 1;
-    args.splice(at..at, ["sh", "-c", SSH_SCRIPT].map(String::from));
-    Ok(args)
+/// A new tmux window that reopens the conversation in its folder: Claude on the account it came from, the
+/// other agents by their own resume flag.
+fn resume_args(chat: &Chat, home: &Path) -> Result<Vec<String>, String> {
+    let cwd = if chat.cwd.is_dir() {
+        chat.cwd.clone()
+    } else {
+        home.to_path_buf()
+    };
+    let (program, args) = chat.agent.resume(&chat.id);
+    if chat.agent == Agent::Claude {
+        let mut launch = inspect::claude(chat.personal, &cwd, &inspect::find_in_path, home)?;
+        launch.args.extend(args);
+        return Ok(inspect::tmux_window_args(&launch));
+    }
+    let path =
+        inspect::find_in_path(program).ok_or_else(|| format!("{program} não está no PATH"))?;
+    let mut out: Vec<String> = ["new-window", "-n", program, "-c"].map(String::from).into();
+    out.push(cwd.to_string_lossy().into_owned());
+    out.push("--".into());
+    out.push(path.to_string_lossy().into_owned());
+    out.extend(args);
+    Ok(out)
 }
 
-fn connect(entry: &ssh_tab::SshEntry, home: &Path, pane: Option<&str>) -> Result<(), String> {
+fn resume(chat: &Chat, home: &Path, pane: Option<&str>) -> Result<(), String> {
     let pane = pane.ok_or("fora do tmux")?;
-    let args = connect_args(entry, home)?;
+    let args = resume_args(chat, home)?;
     let _ = tmux_output(&["last-pane", "-t", pane]);
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     tmux_output(&args)
@@ -1151,7 +1162,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
     let settings_file = settings::path(home);
     panel.groups = Groups::load(home);
     panel.group = Group(panel.groups.rest());
-    panel.ssh = ssh_tab::SshTab::load(&ssh_tab::config_path(home), home);
+    panel.home = home.to_path_buf();
     let pane = std::env::var("TMUX_PANE").ok();
     let mut feed = Feed::new(home);
     let mut terminal = ratatui::init();
@@ -1177,7 +1188,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
                 if shown {
                     panel.settings = Settings::load(&settings_file);
                     panel.sync = sync_state::load(home);
-                    panel.ssh.reload();
+                    panel.chats.reload(home, panel.agent, CHAT_LIMIT);
                     panel.refresh();
                     panel.probe();
                     dirty = true;
@@ -1243,9 +1254,9 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
                     &home.join(".local/bin/hub"),
                     &["config"],
                 ),
-                Out::Connect(i) => {
-                    if let Some(entry) = panel.ssh.entries.get(i) {
-                        panel.notice = connect(entry, home, pane.as_deref()).err();
+                Out::Resume(i) => {
+                    if let Some(chat) = panel.chats.list.get(i) {
+                        panel.notice = resume(chat, home, pane.as_deref()).err();
                         dirty = true;
                     }
                 }
@@ -1296,67 +1307,132 @@ mod tests {
         assert!(text(&p).iter().any(|l| l.starts_with(" ▌○ Frontend")));
     }
 
+    fn chat(id: &str, title: &str, personal: bool) -> Chat {
+        Chat {
+            agent: Agent::Claude,
+            id: id.into(),
+            title: title.into(),
+            cwd: PathBuf::from("/nao/existe"),
+            personal,
+            modified: SystemTime::now(),
+        }
+    }
+
     #[test]
-    fn the_cursor_walks_from_the_systems_into_the_shortcuts() {
+    fn the_cursor_walks_from_the_systems_into_the_chats() {
         let mut p = panel(TWO, "atalho");
+        p.chats.list = vec![chat("a", "Login quebrado", false), chat("b", "Outra", true)];
         p.focused = true;
         for _ in 0..2 {
             p.on_key(KeyCode::Char('j'));
         }
-        assert!(text(&p).iter().any(|l| l.starts_with(" ▶ abrir o hub")));
+        assert!(text(&p).iter().any(|l| l.starts_with(" • Login quebrado")));
         assert!(!text(&p).iter().any(|l| l.contains('▌')));
         // no system under the cursor: nothing to start, stop or confirm
         p.on_key(KeyCode::Char('X'));
         p.on_key(KeyCode::Char('s'));
         assert_eq!((p.confirm, p.notice.as_deref()), (None, None));
-        assert_eq!(p.on_key(KeyCode::Enter), Out::Go(Go::Hub));
+        assert_eq!(p.on_key(KeyCode::Enter), Out::Resume(0));
         p.on_key(KeyCode::Char('j'));
-        p.refresh();
-        assert_eq!(p.on_key(KeyCode::Enter), Out::Go(Go::Wtf));
+        assert_eq!(p.on_key(KeyCode::Enter), Out::Resume(1));
+        // the end of the list holds
         p.on_key(KeyCode::Char('j'));
-        assert_eq!(p.on_key(KeyCode::Enter), Out::Config);
-        for _ in 0..3 {
+        assert_eq!(p.shortcut(), Some(Item::Chat(1)));
+        for _ in 0..2 {
             p.on_key(KeyCode::Char('k'));
         }
         assert!(text(&p).iter().any(|l| l.starts_with(" ▌○ Frontend")));
     }
 
     #[test]
-    fn the_ssh_section_unfolds_and_enter_connects() {
-        let mut p = panel(TWO, "ssh");
-        p.ssh.entries = ssh_tab::parse(
-            "[web]\nname = \"Web de teste\"\nargs = [\"-p\", \"1\", \"a@127.0.0.1\"]\n",
-            Path::new("/home/x"),
-        )
-        .unwrap();
+    fn an_empty_history_says_so_and_a_click_resumes() {
+        let mut p = panel(TWO, "vazio");
+        assert!(text(&p).iter().any(|l| l.contains("nenhuma conversa")));
+        p.chats.list = vec![chat("a", "Um", false)];
+        assert_eq!(p.on_click(Click::Item(Item::Chat(0))), Out::Resume(0));
+    }
+
+    #[test]
+    fn resuming_runs_claude_in_the_chat_folder_on_its_account() {
+        let home = Path::new("/home/x");
+        let Ok(args) = resume_args(&chat("abc", "t", true), home) else {
+            return; // no `claude` in PATH on this machine
+        };
+        assert_eq!(args[..2], ["new-window", "-n"]);
+        assert!(
+            args.iter()
+                .any(|a| a == "CLAUDE_CONFIG_DIR=/home/x/.claude-personal")
+        );
+        assert_eq!(args[args.len() - 2..], ["--resume", "abc"]);
+        // the folder is gone: starts at home instead of failing
+        assert!(args.windows(2).any(|w| w == ["-c", "/home/x"]));
+    }
+
+    #[test]
+    fn tab_on_the_history_switches_agent_and_on_the_systems_the_group() {
+        let mut p = panel(TWO, "agente");
         p.focused = true;
-        p.jump(true);
-        for _ in 0..3 {
-            p.on_key(KeyCode::Char('j'));
+        // switching reloads from disk (empty here), so the cursor is put back on a fake chat each time
+        let on_history = |p: &mut Panel| {
+            p.chats.list = vec![chat("a", "Um", false)];
+            p.selected = p.shown.len();
+        };
+        // over the systems Tab keeps its old job
+        p.on_key(KeyCode::Tab);
+        assert_eq!(p.agent, Agent::Claude);
+        on_history(&mut p);
+        p.on_key(KeyCode::Tab);
+        assert_eq!(p.agent, Agent::Codex);
+        p.on_key(KeyCode::BackTab);
+        p.on_key(KeyCode::BackTab);
+        assert_eq!(p.agent, Agent::Cursor);
+        on_history(&mut p);
+        p.on_key(KeyCode::Char('3'));
+        assert_eq!(p.agent, Agent::Junie);
+        p.on_key(KeyCode::Char('a'));
+        assert_eq!(p.agent, Agent::Agy);
+        p.on_key(KeyCode::Char('A'));
+        p.on_key(KeyCode::Char('A'));
+        p.on_key(KeyCode::Char('A'));
+        assert_eq!(p.agent, Agent::Claude);
+        assert!(
+            text(&p)
+                .iter()
+                .any(|l| l.trim() == "claude codex junie agy copilot agent")
+        );
+        assert_eq!(p.on_click(Click::Agent), Out::Nothing);
+        assert_eq!(p.agent, Agent::Codex);
+    }
+
+    #[test]
+    fn other_agents_resume_by_their_own_flag() {
+        let home = Path::new("/home/x");
+        for (agent, tail) in [
+            (Agent::Codex, vec!["resume", "id1"]),
+            (Agent::Junie, vec!["--session-id=id1", "--resume"]),
+            (Agent::Agy, vec!["--conversation", "id1"]),
+            (Agent::Copilot, vec!["--resume=id1"]),
+            (Agent::Cursor, vec!["--resume", "id1"]),
+        ] {
+            let mut c = chat("id1", "t", false);
+            c.agent = agent;
+            let Ok(args) = resume_args(&c, home) else {
+                continue; // agent not installed here
+            };
+            assert_eq!(&args[args.len() - tail.len()..], tail.as_slice());
+            assert!(args.iter().any(|a| a == "--"));
         }
-        assert!(!text(&p).iter().any(|l| l.contains("Web de teste")));
-        assert_eq!(p.on_key(KeyCode::Enter), Out::Nothing);
-        assert!(text(&p).iter().any(|l| l.contains("Web de teste")));
-        p.on_key(KeyCode::Char('j'));
-        assert_eq!(p.on_key(KeyCode::Enter), Out::Connect(0));
-        // folding from a connection leaves the cursor on the header
-        p.on_key(KeyCode::Left);
-        assert_eq!(p.shortcut(), Some(Item::Ssh));
-        let args = connect_args(&p.ssh.entries[0], Path::new("/home/x")).unwrap();
-        let script = args.iter().position(|a| a == SSH_SCRIPT).unwrap();
-        assert!(args[script + 1].ends_with("ssh"));
-        assert_eq!(args.last().map(String::as_str), Some("a@127.0.0.1"));
-        assert!(args.iter().any(|a| a == "ssh:web"));
     }
 
     #[test]
     fn ctrl_arrows_switch_blocks_and_remember_the_system() {
         let mut p = panel(TWO, "salto");
+        p.chats.list = vec![chat("a", "Um", false)];
         p.on_key(KeyCode::Char('j'));
         p.jump(true);
-        assert_eq!(p.shortcut(), Some(Item::Hub));
+        assert_eq!(p.shortcut(), Some(Item::Chat(0)));
         p.jump(true);
-        assert_eq!(p.shortcut(), Some(Item::Hub));
+        assert_eq!(p.shortcut(), Some(Item::Chat(0)));
         p.jump(false);
         assert_eq!((p.selected, p.shortcut()), (1, None));
     }
