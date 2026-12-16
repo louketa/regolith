@@ -19,6 +19,7 @@ dunst
 rofimoji
 greetd
 greetd-tuigreet
+zram-generator
 xdg-desktop-portal-gnome
 xdg-desktop-portal-gtk
 qt5ct
