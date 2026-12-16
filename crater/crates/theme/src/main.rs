@@ -73,7 +73,11 @@ fn run(args: &[String]) -> anyhow::Result<()> {
             arg(3).and_then(|s| s.parse().ok()).unwrap_or(0.0),
         )?,
         // internal: wallpaper crossfade + polybar + Plank, spawned by `activate` (native Linux/X11 only)
-        "_desktop" => theme_engine::desktop::run(&ctx, need(2, "theme _desktop <nome>")?)?,
+        "_desktop" => theme_engine::desktop::run(
+            &ctx,
+            need(2, "theme _desktop <nome> [--now]")?,
+            arg(3) == Some("--now"),
+        )?,
         "sync" => {
             sync_wezterm(&ctx)?;
             println!(

@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use theme_engine::Ctx;
 use theme_engine::ctx::CLASSIC;
-use theme_engine::install::{activate, preview_wezterm};
+use theme_engine::install::{activate, preview_live, preview_wezterm};
 use theme_engine::palette::{self, label, load, palettes};
 use theme_engine::state::{current, last_theme};
 use toml::Table;
@@ -80,7 +80,8 @@ fn run_worker(ctx: Ctx, jobs: Receiver<Job>, msgs: Sender<Msg>) {
                     carried,
                     Some(Job::Apply(_) | Job::Stop | Job::PreviewNow(_))
                 ) {
-                    if let Err(e) = preview_wezterm(&ctx, &name) {
+                    // sem regravar o arquivo do WezTerm: isso o faz recarregar a config inteira (1 a 3 s) a cada item
+                    if let Err(e) = preview_live(&ctx, &name) {
                         let _ = msgs.send(Msg::Error(format!("prévia de {name}: {e:#}")));
                     }
                 }

@@ -30,12 +30,9 @@ pub fn reload_live(ctx: &Ctx) {
     if std::env::var_os("THEME_NO_RELOAD").is_some_and(|v| !v.is_empty()) {
         return;
     }
-    if tmux_ok(&["has-session"]) {
-        // only the generated color file (idempotent): never re-read the whole tmux.conf, which would
-        // re-run tpm/plugins, binds and cumulative options on every switch/preview
-        tmux_ok(&["source-file", &tmux_conf(ctx)]);
-        tmux_ok(&["refresh-client", "-S"]);
-    }
+    // a single tmux call (no `has-session` probe: without a server it just fails). Only the generated color file
+    // (idempotent): never re-read the whole tmux.conf, which would re-run tpm/plugins, binds and cumulative options
+    tmux_ok(&["source-file", &tmux_conf(ctx), ";", "refresh-client", "-S"]);
 }
 
 fn base64(bytes: &[u8]) -> String {

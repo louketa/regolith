@@ -321,14 +321,6 @@ window-rule {
     default-column-width {}
 }
 
-// Seletor de tema (Ctrl+Shift+T): janela flutuante central.
-window-rule {
-    match app-id="^theme-pick$"
-    open-floating true
-    default-column-width { fixed 1000; }
-    default-window-height { fixed 760; }
-}
-
 // Open the Firefox picture-in-picture player as floating by default.
 window-rule {
     // This app-id regular expression will work for both:
@@ -374,7 +366,6 @@ binds {
     Mod+Shift+S { screenshot; }
     Mod+Space { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
     Mod+Alt+C { spawn "noctalia" "msg" "panel-toggle" "control-center"; }
-    Ctrl+Shift+T hotkey-overlay-title="Trocar tema" { spawn "alacritty" "--class" "theme-pick" "-o" "font.size=15" "-e" "@HOME@/.local/bin/theme-pick"; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }

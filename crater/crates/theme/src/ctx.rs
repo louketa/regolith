@@ -81,6 +81,15 @@ pub fn write_atomic(path: impl AsRef<Path>, text: impl AsRef<[u8]>) -> anyhow::R
     std::fs::rename(&tmp, path).with_context(|| format!("renomeando para {}", path.display()))
 }
 
+/// [`write_atomic`] only when the content differs: untouched files keep their mtime and nobody reloads for nothing.
+pub fn write_atomic_if_changed(path: impl AsRef<Path>, text: impl AsRef<[u8]>) -> anyhow::Result<()> {
+    let path = path.as_ref();
+    if std::fs::read(path).is_ok_and(|old| old == text.as_ref()) {
+        return Ok(());
+    }
+    write_atomic(path, text)
+}
+
 pub fn read(path: impl AsRef<Path>) -> anyhow::Result<String> {
     let path = path.as_ref();
     std::fs::read_to_string(path).with_context(|| format!("lendo {}", path.display()))

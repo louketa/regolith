@@ -1,6 +1,6 @@
 //! Building a theme, making it active, and installing what lives outside `~/.config/theme`.
 
-use crate::ctx::{CLASSIC, Ctx, DEFAULT, read, trace, which, write, write_atomic};
+use crate::ctx::{CLASSIC, Ctx, DEFAULT, read, trace, which, write, write_atomic, write_atomic_if_changed};
 use crate::lua::Lua;
 use crate::palette::{self, feature, label, load, palettes, variables};
 use crate::reload::{notify_wezterm, reload_live, signal_shells};
@@ -447,7 +447,7 @@ pub fn activate(ctx: &Ctx, name: &str) -> anyhow::Result<String> {
     signal_shells(ctx);
     trace("activate: shells sinalizados");
     // desktop (wallpaper crossfade, polybar, Plank): in the background, starts right away
-    crate::desktop::spawn(ctx, name);
+    crate::desktop::spawn_now(ctx, name);
     set_state(ctx, name)?;
     if name != CLASSIC {
         write(ctx.last_file(), name)?;
@@ -528,7 +528,7 @@ pub fn sync_wezterm(ctx: &Ctx) -> anyhow::Result<()> {
         let out = ctx.build_dir(n);
         std::fs::create_dir_all(&out)?;
         crate::generate::wezterm(&p, &variables(&p)?, &out)?;
-        write_atomic(dir.join(format!("{n}.lua")), read(out.join("wezterm.lua"))?)?;
+        write_atomic_if_changed(dir.join(format!("{n}.lua")), read(out.join("wezterm.lua"))?)?;
         let c = palette::Keys::new(&p, "colors");
         entries.push(Lua::dict([
             ("name", Lua::str(n.clone())),
@@ -548,7 +548,7 @@ pub fn sync_wezterm(ctx: &Ctx) -> anyhow::Result<()> {
         names.first().cloned().unwrap_or_default()
     };
     let index = Lua::dict([("names", Lua::List(entries)), ("last", Lua::Str(last))]);
-    write_atomic(
+    write_atomic_if_changed(
         dir.join("index.lua"),
         format!("-- gerado por `theme sync`\nreturn {}\n", index.render()),
     )?;

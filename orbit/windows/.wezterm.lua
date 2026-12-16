@@ -85,11 +85,6 @@ end)
 config.keys = {
   -- Ctrl+Backspace apaga a palavra anterior (manda Ctrl+W; o WezTerm mandaria ^H, igual ao Backspace)
   { key = 'Backspace', mods = 'CTRL', action = wezterm.action.SendKey { key = 'w', mods = 'CTRL' } },
-  -- Ctrl+Shift+T: no Windows abre aba nova com tmux; no Arch nativo abre o seletor de temas (fzf com paleta) numa janela
-  -- pequena. Aba nova no Arch: botão `+`. No WSL o seletor é prefixo (Ctrl+Space) + - dentro do tmux.
-  IS_WIN and { key = 't', mods = 'CTRL|SHIFT', action = wezterm.action.SpawnCommandInNewTab { args = TMUX_NEW_ARGS } }
-    or { key = 't', mods = 'CTRL|SHIFT', action = wezterm.action.SpawnCommandInNewWindow {
-      args = { wezterm.home_dir .. '/.local/bin/theme-pick' } } },
   -- Ctrl+Alt+D: destaca a aba atual para uma janela nova (o processo, inclusive o cliente tmux, continua vivo)
   { key = 'd', mods = 'CTRL|ALT', action = wezterm.action_callback(function(window, pane)
       pane:move_to_new_window()
@@ -108,6 +103,10 @@ config.keys = {
       if f then f:write(({ opaque = 'none', none = 'clear', clear = 'opaque' })[bg_style] .. '\n'); f:close() end
     end) },
 }
+-- Ctrl+Shift+T: aba nova com tmux no Windows; no Arch nativo vale o padrão do WezTerm
+if IS_WIN then
+  table.insert(config.keys, { key = 't', mods = 'CTRL|SHIFT', action = wezterm.action.SpawnCommandInNewTab { args = TMUX_NEW_ARGS } })
+end
 
 -- Seletor estilo Alt+Tab (Ctrl+Alt+T / Ctrl+Alt+Shift+T): prévia ao vivo, confirma ao soltar Ctrl/Alt.
 -- Veja .wezterm_switcher.lua (dados em .wezterm_themes/, gerados por `theme sync`).
