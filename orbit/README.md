@@ -3,7 +3,7 @@
 Backup das configs do meu ambiente: zsh (oh-my-zsh + plugins), tmux/tmuxp, nvim (LazyVim), WezTerm (Windows), btop, htop, lazygit, git, etc.
 
 - `scripts/backup.sh` (na raiz do regolith)  copia as configs atuais (WSL em `home/`, WezTerm do Windows em `windows/`), exporta os temas do nvim e atualiza `packages/`
-- `scripts/restore.sh` (na raiz do regolith) restaura tudo (faz backup dos arquivos antigos), clona os plugins, instala o CLI `theme` (binário Rust do [crater](https://github.com/louketa/regolith)) e ativa o tema salvo
+- `scripts/restore.sh` (na raiz do regolith) restaura tudo (faz backup dos arquivos antigos), clona os plugins, instala o CLI `theme` (binário Rust do [crater](https://github.com/oxid-moon/regolith)) e ativa o tema salvo
 
 Segredos (tokens do ngrok, `.git-credentials`, `.ssh`, `.aws`, `.npmrc`, históricos) **não** são versionados.
 
@@ -23,7 +23,7 @@ ajustes de voz vêm da pasta privada, com os perfis). A transcrição na placa d
 ## Sistema de temas (`theme`)
 Um tema é **só um arquivo de paleta** (`home/.config/theme/palettes/<nome>.toml`). O CLI `theme` gera a config de todas as ferramentas a partir dela.
 
-> **O motor é um binário Rust**, o crate `crates/theme` do repo [crater](https://github.com/louketa/regolith) (instalado em `~/.local/bin/theme`). O motor Python original continua em `home/.config/theme/bin/theme` só como **reserva**: `theme-py` roda ele, e `ln -sf ~/.config/theme/bin/theme ~/.local/bin/theme` volta a usá-lo. Paletas e templates (aqui) são os mesmos para os dois. A saída do Rust é idêntica à do Python (`scripts/theme-golden.sh` no crater).
+> **O motor é um binário Rust**, o crate `crates/theme` do repo [crater](https://github.com/oxid-moon/regolith) (instalado em `~/.local/bin/theme`). O motor Python original continua em `home/.config/theme/bin/theme` só como **reserva**: `theme-py` roda ele, e `ln -sf ~/.config/theme/bin/theme ~/.local/bin/theme` volta a usá-lo. Paletas e templates (aqui) são os mesmos para os dois. A saída do Rust é idêntica à do Python (`scripts/theme-golden.sh` no crater).
 
 O que é gerado:
 
@@ -101,7 +101,7 @@ O mesmo repositório serve ao WSL (WezTerm no Windows) e ao Linux nativo. `resto
 Passo a passo no notebook:
 
 ```sh
-git clone git@github.com:louketa/regolith.git ~/repo/regolith
+git clone git@github.com:oxid-moon/regolith.git ~/repo/regolith
 cd ~/repo/regolith && ./install.sh     # pacman (inclui desktop-arch.txt: niri, noctalia), rustup, plugins, theme e orbit
 scripts/system-setup.sh   # login por greetd (pede sudo)
 # depois, dentro do niri: theme set $(theme current)

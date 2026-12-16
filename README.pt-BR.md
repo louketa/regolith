@@ -94,7 +94,7 @@ Os dados das imagens são inventados (`acme`, `example.com`). Saem de scripts qu
 ## Instalar
 
 ```bash
-git clone https://github.com/louketa/regolith.git ~/repo/regolith
+git clone https://github.com/oxid-moon/regolith.git ~/repo/regolith
 ~/repo/regolith/install.sh
 ```
 

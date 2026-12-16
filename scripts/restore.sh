@@ -268,7 +268,7 @@ if [ -x "$THEME_BIN" ] && [ ! -L "$THEME_BIN" ] && [ -z "${THEME_REINSTALL:-}" ]
 elif install_rust_theme; then
   echo "theme: binário Rust instalado a partir de $HUB_DIR"
 else
-  echo "AVISO: crater não encontrado em $HUB_DIR (git clone git@github.com:louketa/regolith.git; cargo build --release -p theme-engine)." >&2
+  echo "AVISO: crater não encontrado em $HUB_DIR (git clone git@github.com:oxid-moon/regolith.git; cargo build --release -p theme-engine)." >&2
   echo "       Usando o motor Python de reserva por enquanto." >&2
   ln -sfn "$HOME/.config/theme/bin/theme" "$THEME_BIN"
 fi

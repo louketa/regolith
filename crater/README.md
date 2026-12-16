@@ -104,7 +104,7 @@ Os **temas** não são uma aba da barra: abrem com `t` na aba SISTEMAS (como o `
 Requisitos: Rust (edição 2024), Linux/WSL2. Opcionais: `lazygit` e `lazydocker` (abas embutidas), `docker`, `tmux`.
 
 ```bash
-git clone git@github.com:louketa/regolith.git ~/repo/regolith
+git clone git@github.com:oxid-moon/regolith.git ~/repo/regolith
 cd ~/repo/regolith/crater
 cargo build --release
 install -m755 target/release/hub ~/.local/bin/hub

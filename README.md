@@ -98,7 +98,7 @@ no window opens).
 ## Install
 
 ```bash
-git clone https://github.com/louketa/regolith.git ~/repo/regolith
+git clone https://github.com/oxid-moon/regolith.git ~/repo/regolith
 ~/repo/regolith/install.sh
 ```
 
