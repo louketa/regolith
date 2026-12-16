@@ -487,7 +487,7 @@ fn first_tick_wires_the_new_panels_with_their_config() {
     };
     assert_eq!(
         (user.as_str(), repos.len(), repos[0].as_str()),
-        ("octocat", 3, "louketa/regolith")
+        ("octocat", 3, "oxid-moon/regolith")
     );
     assert!(
         cmds.iter().any(

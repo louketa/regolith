@@ -134,7 +134,7 @@ fn builtin_default_is_the_final_wtf_layout() {
     };
     assert_eq!(
         (user.as_str(), repos.len(), repos[0].as_str()),
-        ("octocat", 3, "louketa/regolith")
+        ("octocat", 3, "oxid-moon/regolith")
     );
 }
 

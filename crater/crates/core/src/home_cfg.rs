@@ -40,7 +40,7 @@ refresh = 900
 kind = "github"
 title = "Meus projetos"
 user = "octocat"
-repos = ["louketa/regolith", "ratatui/ratatui", "rust-lang/rust"]
+repos = ["oxid-moon/regolith", "ratatui/ratatui", "rust-lang/rust"]
 top = 1
 left = 0
 refresh = 300
@@ -417,7 +417,7 @@ impl Default for Config {
                 ),
                 titled(
                     panel(
-                        github(&["louketa/regolith", "ratatui/ratatui", "rust-lang/rust"]),
+                        github(&["oxid-moon/regolith", "ratatui/ratatui", "rust-lang/rust"]),
                         1,
                         0,
                         1,
