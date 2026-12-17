@@ -10,8 +10,8 @@ use crate::palette_src;
 use crate::session::Session;
 use crate::shell::Shell;
 use crate::ssh_tab::SshTab;
-use crate::toasts_tab::ToastsTab;
 use crate::themes::Themes;
+use crate::toasts_tab::ToastsTab;
 use bot_worker::http::{Curl, CurlFetch};
 use dynamic::{LoadError, Manifest};
 use mod_gpu::{Msg, Popup, Shared, Tab as ModoTab};
@@ -1364,7 +1364,13 @@ impl App {
     /// `s` jumps to Systems from the tabs where it has no other job (a dynamic tab's own `s` action wins).
     fn s_goes_to_systems(&self) -> bool {
         match self.tab {
-            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Toasts | Tab::Daily | Tab::Studio => true,
+            Tab::Start
+            | Tab::Home
+            | Tab::Smith
+            | Tab::Ssh
+            | Tab::Toasts
+            | Tab::Daily
+            | Tab::Studio => true,
             Tab::Dynamic(i) => self.dyn_free_key(i, 's'),
             // no Mega Brain `s` só confirma quando há algo esperando
             Tab::Brain => !self.brain_tab.waiting_yes(),
@@ -1393,7 +1399,13 @@ impl App {
     fn jump_keys_free(&self, key: char) -> bool {
         match self.tab {
             Tab::Themes | Tab::Session(_) | Tab::Calc | Tab::Settings => false,
-            Tab::Start | Tab::Home | Tab::Smith | Tab::Ssh | Tab::Toasts | Tab::Daily | Tab::Studio => true,
+            Tab::Start
+            | Tab::Home
+            | Tab::Smith
+            | Tab::Ssh
+            | Tab::Toasts
+            | Tab::Daily
+            | Tab::Studio => true,
             Tab::Brain => true,
             Tab::Prospect => !self.prospect.picking(),
             Tab::Modos => matches!(self.modo.popup, Popup::None),

@@ -486,7 +486,10 @@ fn toasts_json(notice: Option<String>) -> Value {
 fn toasts_set(args: &Value) -> anyhow::Result<Value> {
     let home = home();
     let key = s(args, "key");
-    anyhow::ensure!(toasts::FIELDS.iter().any(|f| f.key == key), "campo desconhecido");
+    anyhow::ensure!(
+        toasts::FIELDS.iter().any(|f| f.key == key),
+        "campo desconhecido"
+    );
     let (mut cfg, _) = toasts::Config::load(&home);
     match args.get("value").and_then(Value::as_i64) {
         Some(v) => cfg.set_number(&key, v),
@@ -498,9 +501,15 @@ fn toasts_set(args: &Value) -> anyhow::Result<Value> {
 
 /// Reabre um aviso do histórico (achado pelo `ts`; o texto nunca vem da página).
 fn toasts_reshow(args: &Value) -> anyhow::Result<Value> {
-    let ts = args.get("ts").and_then(Value::as_f64).context("falta o 'ts'")?;
+    let ts = args
+        .get("ts")
+        .and_then(Value::as_f64)
+        .context("falta o 'ts'")?;
     let hist = toasts::history(&toasts::history_path(&home()));
-    let sent = hist.iter().find(|h| h.ts == ts).context("aviso não está mais no histórico")?;
+    let sent = hist
+        .iter()
+        .find(|h| h.ts == ts)
+        .context("aviso não está mais no histórico")?;
     toasts::reshow(&home(), sent)?;
     Ok(Value::Null)
 }

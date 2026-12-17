@@ -1,6 +1,8 @@
 //! Building a theme, making it active, and installing what lives outside `~/.config/theme`.
 
-use crate::ctx::{CLASSIC, Ctx, DEFAULT, read, trace, which, write, write_atomic, write_atomic_if_changed};
+use crate::ctx::{
+    CLASSIC, Ctx, DEFAULT, read, trace, which, write, write_atomic, write_atomic_if_changed,
+};
 use crate::lua::Lua;
 use crate::palette::{self, feature, label, load, palettes, variables};
 use crate::reload::{notify_wezterm, reload_live, signal_shells};
@@ -310,7 +312,10 @@ fn install_codex(ctx: &Ctx, colorize: bool, src: &Path) -> anyhow::Result<()> {
                 })
                 .into_owned()
         } else {
-            format!("{}\n\n[tui]\ntheme = \"regolith\"\n", text.trim_end_matches('\n'))
+            format!(
+                "{}\n\n[tui]\ntheme = \"regolith\"\n",
+                text.trim_end_matches('\n')
+            )
         }
     } else {
         theme_line.replace(&text, "").into_owned()

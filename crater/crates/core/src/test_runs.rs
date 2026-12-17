@@ -105,7 +105,11 @@ pub fn scan(root: &Path) -> Vec<TestRun> {
     };
     let mut runs: Vec<TestRun> = Vec::new();
     for entry in dir.flatten() {
-        let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|n| n.parse::<u32>().ok())
+        else {
             continue;
         };
         let path: PathBuf = entry.path();
@@ -164,7 +168,11 @@ const KEEP: usize = 500;
 
 fn read_all(file: &Path) -> Vec<Finished> {
     fs::read_to_string(file)
-        .map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect())
+        .map(|t| {
+            t.lines()
+                .filter_map(|l| serde_json::from_str(l).ok())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -205,7 +213,11 @@ pub fn record(file: &Path, run: &TestRun, now_unix: u64) -> std::io::Result<bool
     }
     let mut out = fs::File::create(file)?;
     for f in &all {
-        writeln!(out, "{}", serde_json::to_string(f).map_err(std::io::Error::other)?)?;
+        writeln!(
+            out,
+            "{}",
+            serde_json::to_string(f).map_err(std::io::Error::other)?
+        )?;
     }
     Ok(true)
 }

@@ -199,7 +199,8 @@ impl Shared {
         let rc6 = intel_rc6(drm);
         let igpu_busy = self.igpu_raw.zip(rc6).and_then(|((before, at), cur)| {
             let span = now.saturating_sub(at);
-            (span > 0).then(|| (100.0 - (cur - before) as f64 * 100.0 / span as f64).clamp(0.0, 100.0))
+            (span > 0)
+                .then(|| (100.0 - (cur - before) as f64 * 100.0 / span as f64).clamp(0.0, 100.0))
         });
         self.igpu_raw = rc6.map(|v| (v, now));
 
@@ -288,6 +289,106 @@ impl Feed {
         let fresh = self.seen != Some(self.state.seq);
         self.seen = Some(self.state.seq);
         fresh
+    }
+}
+
+/// What every panel shows besides the hardware: tab, group, agent, test view and cursor. One state for all
+/// windows (`$XDG_RUNTIME_DIR/regolith-mini-ui.json`): a change in one pane shows up in the others.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+struct UiState {
+    /// Bumped by whoever writes; panels apply the file only when it moves.
+    rev: u64,
+    tab: u8,
+    group: usize,
+    agent: u8,
+    test_view: u8,
+    selected: usize,
+    last_system: usize,
+}
+
+impl UiState {
+    fn of(p: &Panel) -> Self {
+        Self {
+            rev: 0,
+            tab: Tab::ALL.iter().position(|t| *t == p.tab).unwrap_or(0) as u8,
+            group: p.group.0,
+            agent: Agent::ALL.iter().position(|a| *a == p.agent).unwrap_or(0) as u8,
+            test_view: u8::from(p.test_view == TestView::History),
+            selected: p.selected,
+            last_system: p.last_system,
+        }
+    }
+
+    /// Same content, whatever the revision.
+    fn same(&self, other: &Self) -> bool {
+        Self {
+            rev: 0,
+            ..self.clone()
+        } == Self {
+            rev: 0,
+            ..other.clone()
+        }
+    }
+}
+
+struct UiFeed {
+    file: PathBuf,
+    /// Last state this panel applied or wrote.
+    seen: UiState,
+}
+
+impl UiFeed {
+    fn new(home: &Path) -> Self {
+        let dir = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|d| d.is_dir())
+            .unwrap_or_else(|| paths::cache_dir(home));
+        Self::at(&dir)
+    }
+
+    fn at(dir: &Path) -> Self {
+        let _ = std::fs::create_dir_all(dir);
+        Self {
+            file: dir.join("regolith-mini-ui.json"),
+            seen: UiState::default(),
+        }
+    }
+
+    fn load(&self) -> Option<UiState> {
+        serde_json::from_str(&std::fs::read_to_string(&self.file).ok()?).ok()
+    }
+
+    /// Takes what another pane wrote since the last call. True when the panel changed.
+    fn pull(&mut self, panel: &mut Panel) -> bool {
+        let Some(state) = self.load() else {
+            return false;
+        };
+        if state.rev == self.seen.rev {
+            return false;
+        }
+        let changed = !UiState::of(panel).same(&state);
+        panel.apply(&state);
+        self.seen = state;
+        changed
+    }
+
+    /// Writes the panel's state when it differs from the last one seen (a local change).
+    fn push(&mut self, panel: &Panel) {
+        let now = UiState::of(panel);
+        if now.same(&self.seen) {
+            return;
+        }
+        // rev of the file, not ours: two panels never reuse a number
+        let rev = self.load().map_or(0, |s| s.rev).max(self.seen.rev) + 1;
+        let state = UiState { rev, ..now };
+        let tmp = self
+            .file
+            .with_extension(format!("json.{}", std::process::id()));
+        if std::fs::write(&tmp, serde_json::to_vec(&state).unwrap_or_default()).is_ok()
+            && std::fs::rename(&tmp, &self.file).is_ok()
+        {
+            self.seen = state;
+        }
     }
 }
 
@@ -431,7 +532,6 @@ pub enum Click {
     /// The `rodando | histórico` title of the tests block.
     TestView,
 }
-
 
 /// The tabs of the pane, one on screen at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -588,6 +688,36 @@ impl Panel {
         }
     }
 
+    /// Takes the shared state written by another pane.
+    fn apply(&mut self, s: &UiState) {
+        self.tab = Tab::ALL
+            .get(usize::from(s.tab))
+            .copied()
+            .unwrap_or(Tab::Hardware);
+        let agent = Agent::ALL
+            .get(usize::from(s.agent))
+            .copied()
+            .unwrap_or_default();
+        if agent != self.agent {
+            self.agent = agent;
+            self.chats.reload(&self.home, agent, CHAT_LIMIT);
+        }
+        self.test_view = if s.test_view == 1 {
+            TestView::History
+        } else {
+            TestView::Running
+        };
+        self.last_system = s.last_system;
+        if self.group.0 != s.group && s.group < self.groups.len().max(1) {
+            self.group = Group(s.group);
+            self.confirm = None;
+            self.refresh();
+            self.probe();
+        }
+        self.confirm = None;
+        self.selected = s.selected;
+    }
+
     /// Shows a tab; the cursor goes to the list that tab holds.
     fn set_tab(&mut self, tab: Tab) {
         if self.tab == tab {
@@ -679,7 +809,7 @@ impl Panel {
             .collect();
         let len = self.shown.len();
         self.selected = match shortcut {
-            Some(i) => len + i.min(self.items().len() - 1),
+            Some(i) => len + i.min(self.items().len().saturating_sub(1)),
             None => self.selected.min(len.saturating_sub(1)),
         };
     }
@@ -1126,8 +1256,12 @@ impl Panel {
         out.push((
             Line::from(vec![
                 " 24h  ".fg(th.accent2),
-                format!("{} execuções · {} de teste", today.len(), test_runs::elapsed(total))
-                    .fg(th.text),
+                format!(
+                    "{} execuções · {} de teste",
+                    today.len(),
+                    test_runs::elapsed(total)
+                )
+                .fg(th.text),
             ]),
             None,
         ));
@@ -1137,7 +1271,10 @@ impl Panel {
             let took = test_runs::elapsed(f.secs);
             let right = format!("{took}  {age}");
             let room = width.saturating_sub(right.chars().count() + 5);
-            let mut name: String = format!("{} · {}", f.runner, f.project).chars().take(room).collect();
+            let mut name: String = format!("{} · {}", f.runner, f.project)
+                .chars()
+                .take(room)
+                .collect();
             name.push_str(&" ".repeat(room.saturating_sub(name.chars().count())));
             out.push((
                 Line::from(vec![
@@ -1148,7 +1285,10 @@ impl Panel {
                 None,
             ));
         }
-        out.push((Line::from(" POR PROJETO  média · mín–máx".fg(th.accent2)), None));
+        out.push((
+            Line::from(" POR PROJETO  média · mín–máx".fg(th.accent2)),
+            None,
+        ));
         let mut pairs: Vec<(&str, &str)> = Vec::new();
         for f in self.test_hist.iter().rev() {
             if !pairs.contains(&(f.runner.as_str(), f.project.as_str())) {
@@ -1559,6 +1699,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
     let pane = std::env::var("TMUX_PANE").ok();
     panel.hist_file = test_runs::history_path(home);
     let mut feed = Feed::new(home);
+    let mut ui = UiFeed::new(home);
     let mut terminal = ratatui::init();
     let out = &mut std::io::stdout();
     ratatui::crossterm::execute!(out, EnableMouseCapture, EnableFocusChange)?;
@@ -1574,6 +1715,9 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
             if feed.poll(|| someone_sees(pane.as_deref())) {
                 panel.readings = feed.state.readings.clone();
                 panel.history = feed.state.history.clone();
+                dirty = true;
+            }
+            if ui.pull(&mut panel) {
                 dirty = true;
             }
             if due {
@@ -1594,6 +1738,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
                 panel.refresh();
                 dirty = true;
             }
+            ui.push(&panel);
             if dirty {
                 terminal.draw(|f| (rows, offset) = draw(f, &mut panel))?;
                 dirty = false;
@@ -1695,13 +1840,32 @@ mod tests {
     }
 
     #[test]
+    fn panels_share_tab_and_cursor_through_the_file() {
+        let dir = std::env::temp_dir().join(format!("mini-ui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (mut a, mut b) = (panel(TWO, "ui-a"), panel(TWO, "ui-b"));
+        let (mut fa, mut fb) = (UiFeed::at(&dir), UiFeed::at(&dir));
+        a.on_key(KeyCode::Tab);
+        a.on_key(KeyCode::Char('j'));
+        fa.push(&a);
+        assert!(fb.pull(&mut b) || b.tab == a.tab);
+        assert_eq!((b.tab, b.selected), (a.tab, a.selected));
+        // b changes: a follows, and nothing bounces back
+        b.on_key(KeyCode::Tab);
+        fb.push(&b);
+        fa.pull(&mut a);
+        assert_eq!(a.tab, b.tab);
+        assert!(!fb.pull(&mut b));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn hardware_starts_and_tab_walks_the_tabs() {
         let mut p = panel(TWO, "x");
         p.tab = Tab::Hardware;
         let th = mod_gpu::active_theme();
-        let lines = |p: &Panel| -> Vec<String> {
-            p.rows(&th).iter().map(|(l, _)| l.to_string()).collect()
-        };
+        let lines =
+            |p: &Panel| -> Vec<String> { p.rows(&th).iter().map(|(l, _)| l.to_string()).collect() };
         assert!(!lines(&p).iter().any(|l| l.contains("Frontend")));
         p.on_key(KeyCode::Tab);
         assert_eq!(p.tab, Tab::Systems);
@@ -1733,9 +1897,8 @@ mod tests {
     fn tests_show_progress_against_the_history_and_a_history_view() {
         let mut p = panel(TWO, "testes");
         let th = mod_gpu::active_theme();
-        let lines = |p: &Panel| -> Vec<String> {
-            p.rows(&th).iter().map(|(l, _)| l.to_string()).collect()
-        };
+        let lines =
+            |p: &Panel| -> Vec<String> { p.rows(&th).iter().map(|(l, _)| l.to_string()).collect() };
         assert!(lines(&p).iter().any(|l| l.contains("nenhum teste rodando")));
         let run = |secs| TestRun {
             pid: 9,
@@ -1754,13 +1917,19 @@ mod tests {
         p.test_hist = test_runs::load_history(&file);
         let _ = std::fs::remove_dir_all(&dir);
         let l = lines(&p);
-        assert!(l.iter().any(|x| x.contains("vitest · front") && x.contains("1min")));
+        assert!(
+            l.iter()
+                .any(|x| x.contains("vitest · front") && x.contains("1min"))
+        );
         assert!(l.iter().any(|x| x.contains(" 50% de ~2min")));
         // the title switches to the history: totals, last runs and the numbers of the project
         p.on_click(Click::TestView, 0);
         let l = lines(&p);
         assert!(l.iter().any(|x| x.contains("1 execuções")));
-        assert!(l.iter().any(|x| x.contains("vitest · front") && x.contains("2min")));
+        assert!(
+            l.iter()
+                .any(|x| x.contains("vitest · front") && x.contains("2min"))
+        );
         assert!(l.iter().any(|x| x.contains("1x · 2min · 2min–2min")));
     }
 
