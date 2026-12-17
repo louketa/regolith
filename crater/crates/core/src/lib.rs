@@ -17,5 +17,6 @@ pub mod prospect;
 pub mod settings;
 pub mod ssh_tab;
 pub mod sync_state;
+pub mod test_runs;
 pub mod toasts;
 pub mod voz_conf;

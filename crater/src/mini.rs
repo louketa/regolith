@@ -19,6 +19,7 @@ use ratatui::widgets::Paragraph;
 use regolith_core::groups::Groups;
 use regolith_core::settings::{self, Settings};
 use regolith_core::sync_state::{self, SyncState, Tone};
+use regolith_core::test_runs::{self, Finished, TestRun};
 use serde::{Deserialize, Serialize};
 use services::{Service, State, Status};
 use std::collections::{HashMap, VecDeque};
@@ -64,6 +65,8 @@ pub struct Readings {
     pub nvidia: Option<GpuSample>,
     /// Current and maximum clock of an integrated Intel GPU, in MHz.
     pub intel: Option<(i64, i64)>,
+    /// How busy the integrated GPU was since the last sample (100 % minus its time in the RC6 sleep state).
+    pub igpu_busy: Option<f64>,
     pub disk_temp: Option<i64>,
     pub fan_rpm: Option<i64>,
 }
@@ -73,6 +76,8 @@ pub struct History {
     cpu: VecDeque<f64>,
     ram: VecDeque<f64>,
     gpu: VecDeque<f64>,
+    #[serde(default)]
+    igpu: VecDeque<f64>,
 }
 
 impl History {
@@ -84,6 +89,7 @@ impl History {
                 &mut self.gpu,
                 r.nvidia.as_ref().map(|g| f64::from(g.util_pct)),
             ),
+            (&mut self.igpu, r.igpu_busy),
         ] {
             let Some(value) = value else { continue };
             if queue.len() == HISTORY {
@@ -118,6 +124,14 @@ fn intel_clock(base: &Path) -> Option<(i64, i64)> {
     })
 }
 
+/// Milliseconds the integrated GPU spent asleep (RC6) since boot: what is left of a stretch is how busy it was.
+fn intel_rc6(base: &Path) -> Option<i64> {
+    std::fs::read_dir(base)
+        .ok()?
+        .flatten()
+        .find_map(|entry| read_number(&entry.path().join("gt/gt0/rc6_residency_ms")))
+}
+
 fn nvidia_sample() -> Option<GpuSample> {
     let out = Command::new(mod_gpu::winpath::nvidia_smi_bin())
         .args([
@@ -150,6 +164,9 @@ struct Shared {
     /// `/proc/stat` counters of the last sample: the CPU % is the change since then, whoever took it.
     cpu_raw: Option<home_src::CpuSample>,
     nvidia_failed: Option<u64>,
+    /// RC6 counter of the last sample and when it was read (ms).
+    #[serde(default)]
+    igpu_raw: Option<(i64, u64)>,
     readings: Readings,
     history: History,
 }
@@ -178,13 +195,22 @@ impl Shared {
             self.nvidia_failed = gpu.is_none().then_some(now);
         }
 
+        let drm = Path::new("/sys/class/drm");
+        let rc6 = intel_rc6(drm);
+        let igpu_busy = self.igpu_raw.zip(rc6).and_then(|((before, at), cur)| {
+            let span = now.saturating_sub(at);
+            (span > 0).then(|| (100.0 - (cur - before) as f64 * 100.0 / span as f64).clamp(0.0, 100.0))
+        });
+        self.igpu_raw = rc6.map(|v| (v, now));
+
         let chips = Path::new("/sys/class/hwmon");
         self.readings = Readings {
             cpu,
             cpu_temp: hwmon(chips, &["coretemp", "k10temp"], "temp1_input").map(|t| t / 1000),
             mem: home_src::read_mem(),
             nvidia: gpu,
-            intel: intel_clock(Path::new("/sys/class/drm")),
+            intel: intel_clock(drm),
+            igpu_busy,
             disk_temp: hwmon(chips, &["nvme"], "temp1_input").map(|t| t / 1000),
             fan_rpm: hwmon(chips, &["asus", "thinkpad"], "fan1_input"),
         };
@@ -400,6 +426,61 @@ pub enum Click {
     Group,
     /// The agent tabs above the history: a click shows the next one.
     Agent,
+    /// The tab bar on top: the column of the click says which tab.
+    Bar,
+    /// The `rodando | histórico` title of the tests block.
+    TestView,
+}
+
+
+/// The tabs of the pane, one on screen at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Hardware,
+    Systems,
+    Chats,
+}
+
+impl TestView {
+    fn other(self) -> Self {
+        match self {
+            TestView::Running => TestView::History,
+            TestView::History => TestView::Running,
+        }
+    }
+}
+
+impl Tab {
+    const ALL: [Tab; 3] = [Tab::Hardware, Tab::Systems, Tab::Chats];
+
+    fn label(self) -> &'static str {
+        match self {
+            Tab::Hardware => "hardware",
+            Tab::Systems => "sistemas",
+            Tab::Chats => "conversas",
+        }
+    }
+
+    /// Nerd Font glyphs: microchip, server, comments.
+    fn icon(self) -> &'static str {
+        match self {
+            Tab::Hardware => "\u{f2db}",
+            Tab::Systems => "\u{f233}",
+            Tab::Chats => "\u{f086}",
+        }
+    }
+
+    fn step(self, forward: bool) -> Tab {
+        let at = Tab::ALL.iter().position(|t| *t == self).unwrap_or(0);
+        Tab::ALL[(at + if forward { 1 } else { Tab::ALL.len() - 1 }) % Tab::ALL.len()]
+    }
+}
+
+/// What the tests block of the Sistemas tab shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TestView {
+    Running,
+    History,
 }
 
 type Row = (Line<'static>, Option<Click>);
@@ -451,6 +532,16 @@ pub struct Panel {
     fresh: Arc<AtomicBool>,
     /// Last round of the automatic sync between machines (`hub-sync auto`), re-read on every sample.
     sync: Option<SyncState>,
+    /// The tab on screen.
+    tab: Tab,
+    test_view: TestView,
+    /// Finished test runs (`testes.jsonl`), re-read on every sample.
+    test_hist: Vec<Finished>,
+    /// Tests seen on the last sample: the ones that left the list have just finished.
+    prev_tests: Vec<TestRun>,
+    hist_file: PathBuf,
+    /// Tests running right now (`core/test_runs`), re-read on every sample.
+    tests: Vec<TestRun>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -488,7 +579,46 @@ impl Panel {
             probing: Arc::default(),
             fresh: Arc::default(),
             sync: None,
+            tab: Tab::Hardware,
+            test_view: TestView::Running,
+            test_hist: Vec::new(),
+            prev_tests: Vec::new(),
+            hist_file: PathBuf::new(),
+            tests: Vec::new(),
         }
+    }
+
+    /// Shows a tab; the cursor goes to the list that tab holds.
+    fn set_tab(&mut self, tab: Tab) {
+        if self.tab == tab {
+            return;
+        }
+        if self.selected < self.shown.len() {
+            self.last_system = self.selected;
+        }
+        (self.tab, self.confirm) = (tab, None);
+        let len = self.shown.len();
+        match tab {
+            Tab::Systems => self.selected = self.last_system.min(len.saturating_sub(1)),
+            Tab::Chats => self.selected = len,
+            Tab::Hardware => {}
+        }
+    }
+
+    /// A cursor position (system, then conversation) whose tab is not on screen.
+    fn hidden(&self, i: usize) -> bool {
+        if i < self.shown.len() {
+            self.tab != Tab::Systems
+        } else {
+            self.tab != Tab::Chats
+        }
+    }
+
+    /// The system under the cursor, only while its tab is on screen.
+    fn current(&self) -> Option<&(Arc<Service>, Status)> {
+        (self.tab == Tab::Systems)
+            .then(|| self.shown.get(self.selected))
+            .flatten()
     }
 
     fn key(s: &Service) -> String {
@@ -580,6 +710,9 @@ impl Panel {
 
     /// The item under the cursor, when it is past the systems.
     fn shortcut(&self) -> Option<Item> {
+        if self.tab != Tab::Chats {
+            return None;
+        }
         let i = self.selected.checked_sub(self.shown.len())?;
         self.items().get(i).copied()
     }
@@ -590,21 +723,16 @@ impl Panel {
         }
     }
 
-    /// Ctrl+↓ jumps to the shortcuts and Ctrl+↑ back to the system the cursor was on.
+    /// Ctrl+↓/↑ walk the tabs, like Tab and Shift+Tab.
     pub fn jump(&mut self, down: bool) {
-        (self.confirm, self.notice) = (None, None);
-        let len = self.shown.len();
-        if down && self.selected < len {
-            (self.last_system, self.selected) = (self.selected, len);
-        } else if !down && self.selected >= len {
-            self.selected = self.last_system.min(len.saturating_sub(1));
-        }
+        self.notice = None;
+        self.set_tab(self.tab.step(down));
     }
 
     /// Production and whole-project stops wait for `y`.
     fn ask(&mut self, act: Act) {
         // on a shortcut there is no system to act on
-        if self.shown.get(self.selected).is_none() {
+        if self.current().is_none() {
             return;
         }
         if self.groups.confirms(self.group.0) || act == Act::StopProject {
@@ -615,7 +743,7 @@ impl Panel {
     }
 
     fn run_act(&mut self, act: Act) {
-        let Some((current, _)) = self.shown.get(self.selected) else {
+        let Some((current, _)) = self.current() else {
             return;
         };
         let targets: Vec<Arc<Service>> = match act {
@@ -644,8 +772,7 @@ impl Panel {
     }
 
     fn running(&self) -> bool {
-        self.shown
-            .get(self.selected)
+        self.current()
             .is_some_and(|(_, s)| !matches!(s.state, State::Stopped | State::Unreachable))
     }
 
@@ -660,12 +787,27 @@ impl Panel {
             return Out::Nothing;
         }
         self.notice = None;
-        let last = (self.shown.len() + self.items().len()).saturating_sub(1);
+        let total = self.shown.len() + self.items().len();
         match code {
-            KeyCode::Char('j') | KeyCode::Down => self.selected = (self.selected + 1).min(last),
-            KeyCode::Char('k') | KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Tab if self.shortcut().is_some() => self.set_agent(self.agent.next()),
-            KeyCode::BackTab => self.set_agent(self.agent.prev()),
+            KeyCode::Char('j') | KeyCode::Down => {
+                self.selected = (self.selected + 1..total)
+                    .find(|i| !self.hidden(*i))
+                    .unwrap_or(self.selected);
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                self.selected = (0..self.selected)
+                    .rev()
+                    .find(|i| !self.hidden(*i))
+                    .unwrap_or(self.selected);
+            }
+            KeyCode::Char('m') => self.set_tab(Tab::Hardware),
+            KeyCode::Char('S') => self.set_tab(Tab::Systems),
+            KeyCode::Char('c') => self.set_tab(Tab::Chats),
+            KeyCode::Char('T') => self.test_view = self.test_view.other(),
+            KeyCode::Tab => self.set_tab(self.tab.step(true)),
+            KeyCode::BackTab => self.set_tab(self.tab.step(false)),
+            KeyCode::Right if self.tab == Tab::Chats => self.set_agent(self.agent.next()),
+            KeyCode::Left if self.tab == Tab::Chats => self.set_agent(self.agent.prev()),
             KeyCode::Char('a') => self.set_agent(self.agent.next()),
             KeyCode::Char('A') => self.set_agent(self.agent.prev()),
             KeyCode::Char(c @ '1'..='6')
@@ -676,7 +818,7 @@ impl Panel {
             KeyCode::Char(c @ '1'..='9') if (c as usize - '1' as usize) < self.groups.len() => {
                 self.set_group(Group(c as usize - '1' as usize))
             }
-            KeyCode::Tab | KeyCode::Char(',' | '.') => self.set_group(self.other_group()),
+            KeyCode::Char(',' | '.') => self.set_group(self.other_group()),
             KeyCode::Char('s') => self.ask(Act::Start),
             KeyCode::Char('x') => self.ask(Act::Stop),
             KeyCode::Enter | KeyCode::Char(' ') => {
@@ -692,11 +834,11 @@ impl Panel {
             KeyCode::Char('P') => self.ask(Act::StartProject),
             KeyCode::Char('X') => self.ask(Act::StopProject),
             KeyCode::Char('o') => {
-                if let Some((svc, _)) = self.shown.get(self.selected) {
+                if let Some((svc, _)) = self.current() {
                     open_url(svc.url());
                 }
             }
-            KeyCode::Char('l') => match self.shown.get(self.selected) {
+            KeyCode::Char('l') => match self.current() {
                 Some((svc, _)) if svc.log_file().exists() => {
                     return Out::Log(svc.log_file().to_path_buf());
                 }
@@ -712,8 +854,14 @@ impl Panel {
         Out::Nothing
     }
 
-    fn on_click(&mut self, click: Click) -> Out {
+    /// `column` is where on the row the click landed (the tab bar tells its tabs apart by it).
+    fn on_click(&mut self, click: Click, column: u16) -> Out {
         match click {
+            Click::Bar => {
+                if let Some(tab) = self.tab_at(column) {
+                    self.set_tab(tab);
+                }
+            }
             Click::Item(item) => {
                 if let Some(i) = self.items().iter().position(|x| *x == item) {
                     (self.selected, self.confirm) = (self.shown.len() + i, None);
@@ -722,20 +870,88 @@ impl Panel {
             }
             Click::System(i) => (self.selected, self.confirm) = (i, None),
             Click::Group => self.set_group(self.other_group()),
-            Click::Agent => self.set_agent(self.agent.next()),
+            Click::Agent => match self.agent_at(column) {
+                Some(agent) => self.set_agent(agent),
+                None => self.set_agent(self.agent.next()),
+            },
+            Click::TestView => self.test_view = self.test_view.other(),
         }
         Out::Nothing
     }
 
     /// Every line of the pane, with what a click on it does.
     fn rows(&self, th: &Theme) -> Vec<Row> {
-        let r = &self.readings;
         // which side has the keyboard is said by the tmux border title (`scripts/hub-mini`)
-        let mut out: Vec<Row> = Vec::new();
-        let graphs = hardware(r, &self.history, self.size, th);
-        out.extend(graphs.into_iter().map(|line| (line, None)));
-
+        let mut out: Vec<Row> = vec![(self.tab_bar(th), Some(Click::Bar))];
         out.push((Line::default(), None));
+        match self.tab {
+            Tab::Hardware => {
+                let graphs = hardware(&self.readings, &self.history, self.size, th);
+                out.extend(graphs.into_iter().map(|line| (line, None)));
+            }
+            Tab::Systems => {
+                self.system_rows(&mut out, th);
+                out.push((Line::default(), None));
+                self.test_rows(&mut out, th);
+            }
+            Tab::Chats => self.chat_rows(&mut out, th),
+        }
+        out
+    }
+
+    /// Gap between the tab names, as `tab_at` measures them.
+    const TAB_GAP: usize = 2;
+
+    /// Icon (Nerd Font, like the start screen) and name of a tab; the tab on screen gets a filled pill.
+    fn tab_label(&self, tab: Tab) -> String {
+        format!(" {} {} ", tab.icon(), tab.label())
+    }
+
+    fn tab_bar(&self, th: &Theme) -> Line<'static> {
+        let mut spans = vec![];
+        for (i, tab) in Tab::ALL.iter().enumerate() {
+            if i > 0 {
+                spans.push(" ".repeat(Self::TAB_GAP).into());
+            }
+            let label = self.tab_label(*tab);
+            spans.push(if *tab == self.tab {
+                label.fg(Color::Black).bg(th.accent).bold()
+            } else if *tab == Tab::Systems && !self.tests.is_empty() {
+                label.fg(th.warn)
+            } else {
+                label.fg(th.muted)
+            });
+        }
+        Line::from(spans)
+    }
+
+    /// The tab under a click on the bar.
+    fn tab_at(&self, column: u16) -> Option<Tab> {
+        let mut start = 0;
+        for tab in Tab::ALL {
+            let end = start + self.tab_label(tab).chars().count();
+            if (start..end + Self::TAB_GAP / 2).contains(&usize::from(column)) {
+                return Some(tab);
+            }
+            start = end + Self::TAB_GAP;
+        }
+        None
+    }
+
+    /// The agent under a click on the history tabs (`" claude codex ..."`).
+    fn agent_at(&self, column: u16) -> Option<Agent> {
+        let mut start = 1;
+        for agent in Agent::ALL {
+            let end = start + agent.label().chars().count();
+            if (start..end + 1).contains(&usize::from(column)) {
+                return Some(agent);
+            }
+            start = end + 1;
+        }
+        None
+    }
+
+    fn system_rows(&self, out: &mut Vec<Row>, th: &Theme) {
         let mut header = vec![" SISTEMAS  ".fg(th.accent).bold()];
         for (i, group) in self.groups.list().iter().enumerate() {
             if i > 0 {
@@ -802,8 +1018,160 @@ impl Panel {
         } else if let Some(notice) = &self.notice {
             out.push((Line::from(format!(" {notice}").fg(th.warn)), None));
         }
+    }
 
-        out.push((Line::default(), None));
+    /// Reads the running tests; the ones that left the list since the last sample just finished and go
+    /// to the history. Runs on every sample, on screen or not, so no finish is missed.
+    fn watch_tests(&mut self, proc_root: &Path, now_unix: u64) {
+        let now = test_runs::scan(proc_root);
+        if !self.hist_file.as_os_str().is_empty() {
+            for run in test_runs::gone(&self.prev_tests, &now) {
+                let _ = test_runs::record(&self.hist_file, &run, now_unix);
+            }
+            self.test_hist = test_runs::load_history(&self.hist_file);
+        }
+        self.prev_tests = now.clone();
+        self.tests = now;
+    }
+
+    /// `TESTES  rodando | histórico`, then one of the two views.
+    fn test_rows(&self, out: &mut Vec<Row>, th: &Theme) {
+        let mut title = vec![" TESTES  ".fg(th.accent).bold()];
+        let views = [
+            (TestView::Running, format!("rodando {}", self.tests.len())),
+            (TestView::History, "histórico".to_string()),
+        ];
+        for (i, (view, name)) in views.into_iter().enumerate() {
+            if i > 0 {
+                title.push(" | ".fg(th.muted));
+            }
+            title.push(if self.test_view == view {
+                name.fg(th.accent).bold().underlined()
+            } else if view == TestView::Running && !self.tests.is_empty() {
+                name.fg(th.warn)
+            } else {
+                name.fg(th.muted)
+            });
+        }
+        out.push((Line::from(title), Some(Click::TestView)));
+        match self.test_view {
+            TestView::Running => self.running_rows(out, th),
+            TestView::History => self.history_rows(out, th),
+        }
+    }
+
+    /// One run = two lines: what it is, then a progress bar. The bar is the elapsed time over the average of
+    /// the last runs of the same project; without history it only says it is alive.
+    fn running_rows(&self, out: &mut Vec<Row>, th: &Theme) {
+        if self.tests.is_empty() {
+            out.push((Line::from(" nenhum teste rodando".fg(th.muted)), None));
+            return;
+        }
+        let width = usize::from(self.size.0).saturating_sub(2).max(20);
+        for run in &self.tests {
+            let age = test_runs::elapsed(run.secs);
+            let name = format!("{} · {}", run.runner, run.project);
+            let room = width.saturating_sub(age.chars().count() + 4);
+            let mut name: String = name.chars().take(room).collect();
+            name.push_str(&" ".repeat(room.saturating_sub(name.chars().count())));
+            out.push((
+                Line::from(vec![
+                    " ▶ ".fg(th.warn),
+                    name.fg(th.text).bold(),
+                    format!(" {age}").fg(th.muted),
+                ]),
+                None,
+            ));
+            let estimate = test_runs::estimate(&self.test_hist, run.runner, &run.project);
+            let cells = width.saturating_sub(16).clamp(8, 28);
+            let (bar, note) = match estimate {
+                Some(est) => {
+                    let done = test_runs::progress(run.secs, est);
+                    let over = run.secs > est;
+                    let note = if over {
+                        format!(" passou de ~{}", test_runs::elapsed(est))
+                    } else {
+                        format!(" {:>3.0}% de ~{}", done * 100.0, test_runs::elapsed(est))
+                    };
+                    (bar(done, cells, th, over), note)
+                }
+                None => (
+                    wait_bar(run.secs, cells, th),
+                    " sem histórico ainda".to_string(),
+                ),
+            };
+            let mut spans = vec!["   ".into()];
+            spans.extend(bar);
+            spans.push(note.fg(th.muted));
+            out.push((Line::from(spans), None));
+        }
+    }
+
+    /// Totals of the day, then the last runs and the numbers of each project.
+    fn history_rows(&self, out: &mut Vec<Row>, th: &Theme) {
+        if self.test_hist.is_empty() {
+            out.push((
+                Line::from(" ainda sem testes terminados".fg(th.muted)),
+                None,
+            ));
+            return;
+        }
+        let now = now_ms() / 1000;
+        let today: Vec<&Finished> = self
+            .test_hist
+            .iter()
+            .filter(|f| now.saturating_sub(f.end) < 86_400)
+            .collect();
+        let total: u64 = today.iter().map(|f| f.secs).sum();
+        out.push((
+            Line::from(vec![
+                " 24h  ".fg(th.accent2),
+                format!("{} execuções · {} de teste", today.len(), test_runs::elapsed(total))
+                    .fg(th.text),
+            ]),
+            None,
+        ));
+        let width = usize::from(self.size.0).max(24);
+        for f in self.test_hist.iter().rev().take(8) {
+            let age = chats::age(UNIX_EPOCH + Duration::from_secs(f.end), SystemTime::now());
+            let took = test_runs::elapsed(f.secs);
+            let right = format!("{took}  {age}");
+            let room = width.saturating_sub(right.chars().count() + 5);
+            let mut name: String = format!("{} · {}", f.runner, f.project).chars().take(room).collect();
+            name.push_str(&" ".repeat(room.saturating_sub(name.chars().count())));
+            out.push((
+                Line::from(vec![
+                    " ◦ ".fg(th.muted),
+                    name.fg(th.text),
+                    format!(" {right}").fg(th.muted),
+                ]),
+                None,
+            ));
+        }
+        out.push((Line::from(" POR PROJETO  média · mín–máx".fg(th.accent2)), None));
+        let mut pairs: Vec<(&str, &str)> = Vec::new();
+        for f in self.test_hist.iter().rev() {
+            if !pairs.contains(&(f.runner.as_str(), f.project.as_str())) {
+                pairs.push((f.runner.as_str(), f.project.as_str()));
+            }
+        }
+        for (runner, project) in pairs.into_iter().take(6) {
+            let Some(st) = test_runs::stat(&self.test_hist, runner, project) else {
+                continue;
+            };
+            let line = format!(
+                " {runner} · {project}  {}x · {} · {}–{}",
+                st.runs,
+                test_runs::elapsed(st.avg),
+                test_runs::elapsed(st.min),
+                test_runs::elapsed(st.max)
+            );
+            let line: String = line.chars().take(width.saturating_sub(1)).collect();
+            out.push((Line::from(line.fg(th.text)), None));
+        }
+    }
+
+    fn chat_rows(&self, out: &mut Vec<Row>, th: &Theme) {
         out.push((self.sync_line(now_ms() / 1000, th), None));
         out.push((
             Line::from(format!(" {}", "─".repeat(36)).fg(th.muted)),
@@ -832,7 +1200,6 @@ impl Panel {
                 None,
             ));
         }
-        out
     }
 
     /// `SYNC` and how the last `hub-sync auto` went, cut to the pane.
@@ -913,6 +1280,26 @@ fn graph_rows(height: u16) -> usize {
     }
 }
 
+/// `████░░░░`: a filled part and an empty one; red-ish when the run is past what it usually takes.
+fn bar(done: f64, cells: usize, th: &Theme, over: bool) -> Vec<Span<'static>> {
+    let filled = ((done * cells as f64).round() as usize).min(cells);
+    let color = if over { th.warn } else { th.ok };
+    vec![
+        "█".repeat(filled).fg(color),
+        "░".repeat(cells - filled).fg(th.muted),
+    ]
+}
+
+/// No estimate to measure against: a block that walks along the bar, so it is clear the run is alive.
+fn wait_bar(secs: u64, cells: usize, th: &Theme) -> Vec<Span<'static>> {
+    let at = (secs as usize) % cells.max(1);
+    vec![
+        "░".repeat(at).fg(th.muted),
+        "█".fg(th.warn),
+        "░".repeat(cells - at - 1).fg(th.muted),
+    ]
+}
+
 fn hardware(r: &Readings, h: &History, size: (u16, u16), th: &Theme) -> Vec<Line<'static>> {
     let width = usize::from(size.0.saturating_sub(2)).clamp(10, HISTORY / 2 + LABEL);
     let rows = graph_rows(size.1);
@@ -957,8 +1344,14 @@ fn hardware(r: &Readings, h: &History, size: (u16, u16), th: &Theme) -> Vec<Line
         out.extend(graph(&h.gpu, None, width, rows, th.ok, th));
     }
     if let Some((cur, max)) = r.intel {
-        let clock = format!("{cur}/{max} MHz");
-        out.push(Line::from(vec![" iGPU ".fg(th.muted), clock.fg(th.text)]));
+        out.push(Line::default());
+        let mut igpu = vec![format!("{cur}/{max} MHz").fg(th.muted)];
+        if let Some(b) = r.igpu_busy {
+            igpu.push(" · ".fg(th.muted));
+            igpu.push(value(Some(b)).fg(load_color(b, th)).bold());
+        }
+        out.push(header("iGPU", igpu, width, th));
+        out.extend(graph(&h.igpu, Some(100.0), width, rows, th.ok, th));
     }
     if r.nvidia.is_none() {
         out.push(Line::from(" NVIDIA sem leitura".fg(th.muted)));
@@ -1164,6 +1557,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
     panel.group = Group(panel.groups.rest());
     panel.home = home.to_path_buf();
     let pane = std::env::var("TMUX_PANE").ok();
+    panel.hist_file = test_runs::history_path(home);
     let mut feed = Feed::new(home);
     let mut terminal = ratatui::init();
     let out = &mut std::io::stdout();
@@ -1185,6 +1579,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
             if due {
                 let shown = sampled.is_none() || visible(pane.as_deref());
                 on_screen = shown;
+                panel.watch_tests(Path::new("/proc"), now_ms() / 1000);
                 if shown {
                     panel.settings = Settings::load(&settings_file);
                     panel.sync = sync_state::load(home);
@@ -1233,7 +1628,7 @@ pub fn run(home: &Path) -> anyhow::Result<()> {
                 Event::Mouse(m) if m.kind == MouseEventKind::Down(MouseButton::Left) => rows
                     .get(usize::from(m.row) + offset)
                     .and_then(|(_, click)| *click)
-                    .map_or(Out::Nothing, |click| panel.on_click(click)),
+                    .map_or(Out::Nothing, |click| panel.on_click(click, m.column)),
                 // tmux has the last word: a late focus-out after coming back must not hide the cursor
                 Event::FocusGained | Event::FocusLost => {
                     let gained = matches!(event, Event::FocusGained);
@@ -1285,6 +1680,7 @@ mod tests {
         let registry = dir.join("services.toml");
         std::fs::write(&registry, toml).unwrap();
         let mut p = Panel::new(services::load_project(project, &registry, &dir, &dir).unwrap());
+        p.tab = Tab::Systems;
         p.refresh();
         p
     }
@@ -1296,6 +1692,76 @@ mod tests {
             .iter()
             .map(|(l, _)| l.to_string().trim_end().to_string())
             .collect()
+    }
+
+    #[test]
+    fn hardware_starts_and_tab_walks_the_tabs() {
+        let mut p = panel(TWO, "x");
+        p.tab = Tab::Hardware;
+        let th = mod_gpu::active_theme();
+        let lines = |p: &Panel| -> Vec<String> {
+            p.rows(&th).iter().map(|(l, _)| l.to_string()).collect()
+        };
+        assert!(!lines(&p).iter().any(|l| l.contains("Frontend")));
+        p.on_key(KeyCode::Tab);
+        assert_eq!(p.tab, Tab::Systems);
+        // the tests block sits under the systems, in the same tab
+        let shown = lines(&p);
+        assert!(shown.iter().any(|l| l.contains("Frontend")));
+        assert!(shown.iter().any(|l| l.contains("TESTES")));
+        p.on_key(KeyCode::Tab);
+        assert_eq!(p.tab, Tab::Chats);
+        p.on_key(KeyCode::Tab);
+        assert_eq!(p.tab, Tab::Hardware);
+        p.on_key(KeyCode::BackTab);
+        assert_eq!(p.tab, Tab::Chats);
+    }
+
+    #[test]
+    fn a_click_on_the_bar_picks_the_tab_under_it() {
+        let mut p = panel(TWO, "x");
+        p.tab = Tab::Hardware;
+        // "  hardware  " + gap + "  sistemas "...
+        let second = p.tab_label(Tab::Hardware).chars().count() + Panel::TAB_GAP + 2;
+        assert_eq!(p.tab_at(second as u16), Some(Tab::Systems));
+        p.on_click(Click::Bar, second as u16 + 14);
+        assert_eq!(p.tab, Tab::Chats);
+        assert_eq!(p.tab_at(90), None);
+    }
+
+    #[test]
+    fn tests_show_progress_against_the_history_and_a_history_view() {
+        let mut p = panel(TWO, "testes");
+        let th = mod_gpu::active_theme();
+        let lines = |p: &Panel| -> Vec<String> {
+            p.rows(&th).iter().map(|(l, _)| l.to_string()).collect()
+        };
+        assert!(lines(&p).iter().any(|l| l.contains("nenhum teste rodando")));
+        let run = |secs| TestRun {
+            pid: 9,
+            runner: "vitest",
+            project: "front".into(),
+            secs,
+            start: 5,
+        };
+        p.tests = vec![run(60)];
+        // no history yet: it only says it is alive
+        assert!(lines(&p).iter().any(|l| l.contains("sem histórico")));
+        let dir = std::env::temp_dir().join(format!("mini-hist-{}", std::process::id()));
+        let file = dir.join("testes.jsonl");
+        let _ = std::fs::remove_dir_all(&dir);
+        test_runs::record(&file, &run(120), now_ms() / 1000).unwrap();
+        p.test_hist = test_runs::load_history(&file);
+        let _ = std::fs::remove_dir_all(&dir);
+        let l = lines(&p);
+        assert!(l.iter().any(|x| x.contains("vitest · front") && x.contains("1min")));
+        assert!(l.iter().any(|x| x.contains(" 50% de ~2min")));
+        // the title switches to the history: totals, last runs and the numbers of the project
+        p.on_click(Click::TestView, 0);
+        let l = lines(&p);
+        assert!(l.iter().any(|x| x.contains("1 execuções")));
+        assert!(l.iter().any(|x| x.contains("vitest · front") && x.contains("2min")));
+        assert!(l.iter().any(|x| x.contains("1x · 2min · 2min–2min")));
     }
 
     #[test]
@@ -1323,9 +1789,9 @@ mod tests {
         let mut p = panel(TWO, "atalho");
         p.chats.list = vec![chat("a", "Login quebrado", false), chat("b", "Outra", true)];
         p.focused = true;
-        for _ in 0..2 {
-            p.on_key(KeyCode::Char('j'));
-        }
+        p.on_key(KeyCode::Char('j'));
+        p.on_key(KeyCode::Tab);
+        assert_eq!(p.tab, Tab::Chats);
         assert!(text(&p).iter().any(|l| l.starts_with(" • Login quebrado")));
         assert!(!text(&p).iter().any(|l| l.contains('▌')));
         // no system under the cursor: nothing to start, stop or confirm
@@ -1338,18 +1804,21 @@ mod tests {
         // the end of the list holds
         p.on_key(KeyCode::Char('j'));
         assert_eq!(p.shortcut(), Some(Item::Chat(1)));
-        for _ in 0..2 {
-            p.on_key(KeyCode::Char('k'));
-        }
+        // the systems are on another tab: the cursor does not walk into them, and comes back where it was
+        p.on_key(KeyCode::Char('k'));
+        p.on_key(KeyCode::Char('k'));
+        assert_eq!(p.shortcut(), Some(Item::Chat(0)));
+        p.on_key(KeyCode::BackTab);
         assert!(text(&p).iter().any(|l| l.starts_with(" ▌○ Frontend")));
     }
 
     #[test]
     fn an_empty_history_says_so_and_a_click_resumes() {
         let mut p = panel(TWO, "vazio");
+        p.set_tab(Tab::Chats);
         assert!(text(&p).iter().any(|l| l.contains("nenhuma conversa")));
         p.chats.list = vec![chat("a", "Um", false)];
-        assert_eq!(p.on_click(Click::Item(Item::Chat(0))), Out::Resume(0));
+        assert_eq!(p.on_click(Click::Item(Item::Chat(0)), 0), Out::Resume(0));
     }
 
     #[test]
@@ -1369,7 +1838,7 @@ mod tests {
     }
 
     #[test]
-    fn tab_on_the_history_switches_agent_and_on_the_systems_the_group() {
+    fn the_history_switches_agent_by_key_and_click() {
         let mut p = panel(TWO, "agente");
         p.focused = true;
         // switching reloads from disk (empty here), so the cursor is put back on a fake chat each time
@@ -1377,15 +1846,12 @@ mod tests {
             p.chats.list = vec![chat("a", "Um", false)];
             p.selected = p.shown.len();
         };
-        // over the systems Tab keeps its old job
-        p.on_key(KeyCode::Tab);
-        assert_eq!(p.agent, Agent::Claude);
+        p.set_tab(Tab::Chats);
         on_history(&mut p);
-        p.on_key(KeyCode::Tab);
+        p.on_key(KeyCode::Char('a'));
         assert_eq!(p.agent, Agent::Codex);
-        p.on_key(KeyCode::BackTab);
-        p.on_key(KeyCode::BackTab);
-        assert_eq!(p.agent, Agent::Cursor);
+        p.on_key(KeyCode::Char('A'));
+        assert_eq!(p.agent, Agent::Claude);
         on_history(&mut p);
         p.on_key(KeyCode::Char('3'));
         assert_eq!(p.agent, Agent::Junie);
@@ -1400,8 +1866,24 @@ mod tests {
                 .iter()
                 .any(|l| l.trim() == "claude codex junie agy copilot agent")
         );
-        assert_eq!(p.on_click(Click::Agent), Out::Nothing);
+        assert_eq!(p.on_click(Click::Agent, 0), Out::Nothing);
         assert_eq!(p.agent, Agent::Codex);
+    }
+
+    #[test]
+    fn agent_tabs_go_back_by_arrow_and_by_clicking_the_one_wanted() {
+        let mut p = panel(TWO, "volta");
+        p.set_tab(Tab::Chats);
+        p.on_key(KeyCode::Right);
+        p.on_key(KeyCode::Right);
+        assert_eq!(p.agent, Agent::Junie);
+        p.on_key(KeyCode::Left);
+        assert_eq!(p.agent, Agent::Codex);
+        // " claude codex junie ...": a click on the first name goes back to it, not forward
+        p.on_click(Click::Agent, 2);
+        assert_eq!(p.agent, Agent::Claude);
+        p.on_click(Click::Agent, 14);
+        assert_eq!(p.agent, Agent::Junie);
     }
 
     #[test]
@@ -1425,21 +1907,23 @@ mod tests {
     }
 
     #[test]
-    fn ctrl_arrows_switch_blocks_and_remember_the_system() {
+    fn ctrl_arrows_walk_the_tabs_and_remember_the_system() {
         let mut p = panel(TWO, "salto");
         p.chats.list = vec![chat("a", "Um", false)];
         p.on_key(KeyCode::Char('j'));
         p.jump(true);
         assert_eq!(p.shortcut(), Some(Item::Chat(0)));
         p.jump(true);
-        assert_eq!(p.shortcut(), Some(Item::Chat(0)));
+        assert_eq!((p.tab, p.shortcut()), (Tab::Hardware, None));
         p.jump(false);
-        assert_eq!((p.selected, p.shortcut()), (1, None));
+        p.jump(false);
+        assert_eq!((p.tab, p.selected, p.shortcut()), (Tab::Systems, 1, None));
     }
 
     #[test]
     fn the_sync_line_says_how_the_last_round_went() {
         let mut p = panel(TWO, "sync");
+        p.set_tab(Tab::Chats);
         assert!(
             text(&p)
                 .iter()

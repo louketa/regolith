@@ -150,6 +150,9 @@ pub fn opencode_config() -> Option<PathBuf> {
 pub fn nvidia_smi_bin() -> &'static str {
     if std::path::Path::new("/usr/lib/wsl/lib/nvidia-smi").exists() {
         "/usr/lib/wsl/lib/nvidia-smi"
+    } else if !is_wsl() {
+        // Arch nativo: o driver da própria máquina
+        "nvidia-smi"
     } else {
         "nvidia-smi.exe"
     }
